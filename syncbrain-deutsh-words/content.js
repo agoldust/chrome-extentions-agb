@@ -947,11 +947,20 @@
     const any = Object.values(lineRows).some((s) => !s.row.hidden);
     lineEl.classList.toggle('on', any);
   }
+  let hovWant = '';
   function lineSet(slot, text) {
     if (!lineTr || (!showFa && !showEn)) text = '';
     text = (text || '').replace(/\s+/g, ' ').trim();
     if (text.length < 2 || text.length > 1200) text = '';
-    if (slot === 'hov' && lineRows.pin && text && text === lineRows.pin.text) text = ''; // same as the fixed one: no second row
+    // the hovered sentence is not translated a second time when the fixed row (selection / clicked sentence) already covers it
+    if (slot === 'hov') {
+      hovWant = text;
+      const pt = lineRows.pin && lineRows.pin.text;
+      if (text && pt) {
+        const nrm = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+        if (nrm(pt).includes(nrm(text))) text = '';
+      }
+    }
     if (!text && !lineRows[slot]) return;
     if (text) lineBuild();
     const s = lineRows[slot];
@@ -959,6 +968,7 @@
     clearTimeout(s.t);
     if (text === s.text) return;
     s.text = text;
+    if (slot === 'pin') lineSet('hov', hovWant); // the fixed row changed: check the hover row again
     if (!text) { s.row.hidden = true; lineRefresh(); return; }
     s.row.style.setProperty('--c', slot === 'pin' ? hlCols.pin : hlCols.hover);
     const show = (r) => {

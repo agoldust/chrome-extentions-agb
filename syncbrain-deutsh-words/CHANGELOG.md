@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.59
+Bottom line: a sentence is never translated twice. The hovered sentence is hidden when the fixed row (selected text or clicked sentence) already contains it, also when the selection was made after hovering, and it comes back when the selection is cleared.
+
 ## 1.3.58
 Any text selected with the mouse, a single word included, is translated in the bottom line (before, only selections of two or more words were).
 

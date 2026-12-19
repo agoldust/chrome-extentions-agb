@@ -84,6 +84,7 @@
     'Antonyms': { fa: 'متضادها', de: 'Antonyme' },
     'English lookups are turned off in Settings (right-click the icon, then Options).': { fa: 'جستجوی انگلیسی در تنظیمات خاموش است (روی آیکون راست‌کلیک کن، بعد Options).', de: 'Englische Abfragen sind in den Einstellungen ausgeschaltet (Rechtsklick auf das Symbol, dann Optionen).' },
     'German lookups are turned off in Settings (right-click the icon, then Options).': { fa: 'جستجوی آلمانی در تنظیمات خاموش است (روی آیکون راست‌کلیک کن، بعد Options).', de: 'Deutsche Abfragen sind in den Einstellungen ausgeschaltet (Rechtsklick auf das Symbol, dann Optionen).' },
+    'Read aloud': { fa: 'خواندن با صدا', de: 'Vorlesen' },
     'Sources:': { fa: 'منابع:', de: 'Quellen:' },
   };
   g.SBI18N = {

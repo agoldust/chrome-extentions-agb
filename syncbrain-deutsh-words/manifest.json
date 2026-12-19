@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "SyncBrain Words",
-  "version": "1.3.77",
+  "version": "1.3.78",
   "description": "Click or select a German or English word or sentence: synonyms, antonyms, Persian and English meanings, live translation line.",
   "permissions": [
     "storage",

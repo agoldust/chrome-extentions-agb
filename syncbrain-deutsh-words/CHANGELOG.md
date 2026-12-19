@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.78
+Three changes. (1) Bottom translation line: the row of the selected / clicked text has a read-aloud button (🔊) that speaks that text; clicking it keeps the selection and does not open the card. (2) Sentence pop-up: the title strip and the translations now have a tinted background (colour of the sentence highlight, with a stripe on the left), so it is clear they belong to the sentence. (3) Synonyms and antonyms each sit in their own card; a card with no content is hidden.
+
 ## 1.3.77
 Pop-up card layout: the top strip (icon, extension name + version, spinner, settings, close) is now its own small card; the word itself sits centred on the next line with the speaker and pronunciation; below it the English meaning is on the left and the Persian meaning on the right, on one line.
 

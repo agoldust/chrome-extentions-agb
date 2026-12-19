@@ -110,6 +110,12 @@
     .mrow > * { flex: 1 1 0; min-width: 0; margin-top: 0; min-height: 0; }
     .mrow .enline { text-align: left; direction: ltr; }
     .mrow .fa { text-align: right; direction: rtl; }
+    .panel.sentence .head { background: color-mix(in srgb, var(--sc, #facc15) 22%, #fff); border-color: color-mix(in srgb, var(--sc, #facc15) 55%, transparent); }
+    .panel.sentence .mrow, .panel.sentence .faalts, .panel.sentence .trs { background: color-mix(in srgb, var(--sc, #facc15) 16%, transparent);
+      border-left: 3px solid var(--sc, #facc15); border-radius: 6px; padding: 6px 9px; margin-top: 6px; }
+    .panel.sentence .faalts:empty { display: none; }
+    .panel.sentence .trs:empty { display: none; }
+    .panel.sentence .mrow + .faalts, .panel.sentence .faalts + .trs { margin-top: 4px; }
     .word.long { font-size: 14px; font-weight: 600; line-height: 1.35; }
     .word { min-width: 0; flex: 0 1 auto; overflow-wrap: anywhere; font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
     .phon { color: #6b7280; }
@@ -127,6 +133,9 @@
     .enline b { color: #0e7490; font-size: 11px; margin-right: 6px; }
     .defs .d { margin-top: 4px; color: #374151; }
     .defs .p { font-style: italic; color: #6b7280; margin-right: 6px; }
+    .sec { margin-top: 10px; padding: 2px 10px 6px; background: #fafafa; border: 1px solid #e5e7eb; border-radius: 10px; }
+    .sec:has(> .synh:empty):has(> .syns:empty) { display: none; }
+    .sec > .synh { margin-top: 6px; }
     .synh { display: flex; justify-content: space-between; margin: 12px 0 2px; font-size: 11px; font-weight: 700;
       text-transform: uppercase; letter-spacing: .05em; color: #6b7280; }
     .row { display: grid; grid-template-columns: 24px 110px 110px 1fr; gap: 8px; padding: 5px 0;
@@ -189,6 +198,8 @@
     @media (prefers-color-scheme: dark) {
       .panel { background: #1e293b; color: #f1f5f9; border-color: #334155; }
       .head { background: #0f172a; border-color: #334155; }
+      .sec { background: #172033; border-color: #334155; }
+      .panel.sentence .head { background: color-mix(in srgb, var(--sc, #facc15) 28%, #0f172a); }
       .chips { background: #0f172a; } .icon:hover { background: #0f172a; }
       .fa, .rfa, .ex .f, .dfa { color: #a5b4fc; } .detail { background: #0f172a; border-color: #334155; } .den, .dd, .dalts { color: #cbd5e1; } .ex .s { color: #f1f5f9; } .ex { border-top-color: #334155; } .faalts, .enline, .ren, .defs .d { color: #cbd5e1; }
       .enline b { color: #67e8f9; } .row { border-top-color: #334155; } .syn { color: #f1f5f9; }
@@ -202,6 +213,9 @@
     if (text !== undefined) n.textContent = text;
     return n;
   }
+
+  // is the event inside the card or the bottom translation line?
+  const inUi = (e) => { const p = e.composedPath(); return (host && p.includes(host)) || (lineHost && p.includes(lineHost)); };
 
   // after the extension is reloaded, an old page's script loses chrome.runtime: don't let that break the card
   // Put our overlays in the browser's top layer (Popover API): it paints above every z-index on the page, so pop-ups of
@@ -285,7 +299,12 @@
     // meanings on one line: English on the left, Persian on the right
     const mrow = h('div', 'mrow');
     mrow.append(els.en, els.fa);
-    panel.append(head, bar, mrow, els.faAlts, els.tr, els.defs, els.synh, els.syns, els.anth, els.ants, els.ai, els.foot);
+    // synonyms and antonyms each get their own card (hidden while both of its parts are empty)
+    const secSyn = h('div', 'sec');
+    secSyn.append(els.synh, els.syns);
+    const secAnt = h('div', 'sec');
+    secAnt.append(els.anth, els.ants);
+    panel.append(head, bar, mrow, els.faAlts, els.tr, els.defs, secSyn, secAnt, els.ai, els.foot);
     const NS = 'http://www.w3.org/2000/svg';
     els.svg = document.createElementNS(NS, 'svg');
     els.svg.setAttribute('class', 'wire');
@@ -700,6 +719,7 @@
         // the bracket always has the colour of the highlight it belongs to:
         // yellow = sentence, green = clicked word, blue = word the user selected (the browser's own selection colour)
         const bc = m.phrase ? hlCols.active : state.auto ? hlCols.word : '#3b82f6';
+        panel.style.setProperty('--sc', bc);
         els.path.setAttribute('stroke', bc);
         els.dot.setAttribute('fill', bc);
         // a whole sentence is already on the page (underlined), so the card does not repeat it
@@ -822,7 +842,7 @@
   document.addEventListener(
     'mouseup',
     (e) => {
-      if (!enabled || (host && e.composedPath().includes(host))) return;
+      if (!enabled || inUi(e)) return;
       if (e.detail === 2) return; // double-click is handled as a whole-sentence lookup
       const x = e.clientX;
       const y = e.clientY;
@@ -850,7 +870,7 @@
   document.addEventListener(
     'mousedown',
     (e) => {
-      if (host && e.composedPath().includes(host)) return;
+      if (inUi(e)) return;
       if (panel && panel.style.display === 'block') {
         // a plain left click may land on another word: keep the card, the click handler replaces or closes it
         if (autoTr && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) return;
@@ -948,6 +968,10 @@
       .r { padding: 4px 10px; border-left: 3px solid var(--c, #facc15); border-radius: 2px; margin: 3px 0;
         background: color-mix(in srgb, var(--c, #facc15) var(--tint, 20%), transparent); transition: background-color var(--t, 250ms) ease; }
       .r[hidden] { display: none; }
+      .r { position: relative; }
+      .r.hasspk { padding-right: 38px; }
+      .spk { position: absolute; top: 4px; right: 6px; pointer-events: auto; cursor: pointer; border: none; background: rgba(255,255,255,.12); color: #fff; font-size: 15px; line-height: 1; padding: 5px 7px; border-radius: 7px; }
+      .spk:hover { background: rgba(255,255,255,.28); }
       .fa { direction: rtl; text-align: right; font-family: var(--fa-font, Vazirmatn, Tahoma, "Segoe UI", sans-serif); color: var(--fa-color, #ffffff); font-size: var(--fa-size, 16.5px); font-weight: var(--fa-weight, 600); }
       .en { direction: ltr; text-align: left; font-family: var(--en-font, "Segoe UI", Tahoma, system-ui, sans-serif); color: var(--en-color, #7dd3fc); font-size: var(--en-size, 15px); font-weight: var(--en-weight, 500); }
       .fa:empty, .en:empty { display: none; }
@@ -959,6 +983,18 @@
       const fa = document.createElement('div'); fa.className = 'fa';
       const en = document.createElement('div'); en.className = 'en';
       row.append(fa, en);
+      if (slot === 'pin') {
+        // read aloud: the selected / clicked text is spoken in its own language
+        const spk = document.createElement('button');
+        spk.className = 'spk'; spk.textContent = '🔊'; spk.title = SBI18N.t('Read aloud', uiLang);
+        spk.addEventListener('mousedown', (e) => e.preventDefault()); // keep the selection
+        spk.addEventListener('click', () => {
+          const txt = lineRows.pin && lineRows.pin.text;
+          if (txt) { try { chrome.runtime.sendMessage({ type: 'speak', text: txt, lang: 'auto', audio: '' }); } catch {} }
+        });
+        row.append(spk);
+        row.classList.add('hasspk');
+      }
       lineEl.append(row);
       lineRows[slot] = { row, fa, en, text: '', t: 0 };
     }
@@ -1529,7 +1565,7 @@
     'mousemove',
     (e) => {
       if (!enabled || !sentHover || !hasHL) return;
-      if (host && e.composedPath().includes(host)) { setDotCursor(false); return; } // normal cursor over the card
+      if (inUi(e)) { setDotCursor(false); return; } // normal cursor over the card
       if (e.buttons) return; // keep what is highlighted
 
       lastMove = { x: e.clientX, y: e.clientY };
@@ -1553,7 +1589,7 @@
     'dblclick',
     (e) => {
       if (!enabled || e.button !== 0) return;
-      if (host && e.composedPath().includes(host)) return;
+      if (inUi(e)) return;
       clearTimeout(clickTimer);
       const s = sentenceAt(e.clientX, e.clientY);
       if (!s) return;
@@ -1604,7 +1640,7 @@
       if (e.detail > 1) clearTimeout(clickTimer);
       if (!enabled || !autoTr || e.button !== 0 || e.detail > 1) return;
       if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-      if (host && e.composedPath().includes(host)) return;
+      if (inUi(e)) return;
       const x = e.clientX;
       const y = e.clientY;
       // wait a moment: a drag or double click makes a selection, which the selection handler translates
@@ -1636,7 +1672,7 @@
   document.addEventListener(
     'mousedown',
     (e) => {
-      if (!enabled || e.button !== 1 || (host && e.composedPath().includes(host))) return;
+      if (!enabled || e.button !== 1 || inUi(e)) return;
       if (wordAt(e.clientX, e.clientY)) e.preventDefault(); // no auto-scroll cursor
     },
     true
@@ -1644,7 +1680,7 @@
   document.addEventListener(
     'auxclick',
     (e) => {
-      if (!enabled || e.button !== 1 || (host && e.composedPath().includes(host))) return;
+      if (!enabled || e.button !== 1 || inUi(e)) return;
       const w = wordAt(e.clientX, e.clientY);
       if (!w) return;
       e.preventDefault();

@@ -105,20 +105,49 @@ async function deSynonyms(word) {
   return out;
 }
 
-// Optional: example sentences from Grok (xAI). Key is stored only in this browser (chrome.storage.local).
-async function aiExamples(word, lang, post) {
-  if (typeof chrome === 'undefined' || !chrome.storage) return;
-  const { grokOn = false, grokKey = '', grokModel = 'grok-4.7' } = await chrome.storage.local.get([
-    'grokOn', 'grokKey', 'grokModel',
-  ]);
-  if (!grokOn || !grokKey) return;
+const DEFAULTS = {
+  langEn: true, langDe: true, showSyn: true, showAnt: true,
+  grokOn: false, grokKey: '', grokModel: 'grok-4.7',
+};
+async function getSettings() {
+  if (typeof chrome === 'undefined' || !chrome.storage) return { ...DEFAULTS };
+  return { ...DEFAULTS, ...(await chrome.storage.local.get(null)) };
+}
+
+async function enAntonyms(word) {
+  const items = parseDatamuse(
+    await getJson(`https://api.datamuse.com/words?rel_ant=${encodeURIComponent(word)}&md=d&max=8`),
+    false
+  );
+  return items.filter((i) => i.word !== word);
+}
+
+// Post a word list, then its Persian (and, for German, English) meanings.
+// key: 'syn' | 'ant' -> messages syns/synfa/synen or ants/antfa/anten
+async function postList(post, key, items, sl) {
+  post({ k: key + 's', items });
+  if (!items.length) return;
+  const words = items.map((i) => i.word);
+  if (sl === 'de') {
+    await Promise.all([
+      gtxBatch(words, 'de', 'fa').then((fa) => post({ k: key + 'fa', fa })),
+      gtxBatch(words, 'de', 'en').then((en) => post({ k: key + 'en', en })),
+    ]);
+  } else {
+    post({ k: key + 'fa', fa: await gtxBatch(words, 'en', 'fa') });
+  }
+}
+
+// Optional Grok (xAI): example sentences, and German antonyms (OpenThesaurus has none).
+// The key lives only in chrome.storage.local.
+async function aiExamples(word, lang, post, s, wantAnts) {
   post({ k: 'aipending' });
   try {
     const res = await fetch('https://api.x.ai/v1/chat/completions', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + grokKey },
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + s.grokKey },
       body: JSON.stringify({
-        model: grokModel || 'grok-4.7',
+        model: s.grokModel || 'grok-4.7',
         temperature: 0.4,
         messages: [
           { role: 'system', content: 'You are a concise language tutor. Reply with JSON only, no markdown.' },
@@ -126,8 +155,9 @@ async function aiExamples(word, lang, post) {
             role: 'user',
             content:
               `Word (${lang === 'de' ? 'German' : 'English'}): "${word}". Give 3 short, simple example sentences ` +
-              'in that same language, using IT / programming / office contexts, each with a Persian translation. ' +
-              'JSON only: {"examples":[{"s":"...","fa":"..."}]}',
+              'in that same language, using IT / programming / office contexts, each with a Persian translation.' +
+              (wantAnts ? ' Also give up to 6 antonyms (opposites) of the word in that language, base forms; empty list if none.' : '') +
+              ' JSON only: {"examples":[{"s":"...","fa":"..."}]' + (wantAnts ? ',"antonyms":["..."]' : '') + '}',
           },
         ],
       }),
@@ -138,12 +168,18 @@ async function aiExamples(word, lang, post) {
     const txt = data.choices?.[0]?.message?.content || '';
     const obj = JSON.parse(txt.match(/\{[\s\S]*\}/)[0]);
     post({ k: 'ai', examples: (obj.examples || []).slice(0, 3) });
+    if (wantAnts) {
+      const items = (obj.antonyms || []).slice(0, 6).map((w) => ({ word: String(w), pos: '', def: '', related: false }));
+      await postList(post, 'ant', items, 'de');
+    }
   } catch (e) {
     post({ k: 'aierr', message: String((e && e.message) || e) });
+    if (wantAnts) post({ k: 'ants', items: [], note: 'Grok request failed, so no antonyms.' });
   }
 }
 
 async function run(raw, forcedLang, post) {
+  const s = await getSettings();
   const text = raw.replace(/\s+/g, ' ').trim();
   const single = /^[\p{L}][\p{L}'’-]*$/u.test(text);
   let forced = forcedLang || '';
@@ -151,6 +187,12 @@ async function run(raw, forcedLang, post) {
 
   const first = await gtx(text, forced || 'auto', 'fa');
   const lang = forced || first.src;
+
+  if ((lang === 'en' && !s.langEn) || (lang === 'de' && !s.langDe)) {
+    post({ k: 'off', word: text, lang });
+    post({ k: 'done' });
+    return;
+  }
 
   if (!single || (lang !== 'en' && lang !== 'de')) {
     post({ k: 'head', word: text, lang, phrase: true, fa: first });
@@ -161,33 +203,25 @@ async function run(raw, forcedLang, post) {
     return;
   }
 
+  const grok = s.grokOn && s.grokKey;
+  const tasks = [];
   if (lang === 'de') {
     post({ k: 'head', word: text, lang, fa: first });
-    await Promise.allSettled([
-      aiExamples(text, 'de', post),
-      gtx(text, 'de', 'en').then((en) => post({ k: 'en', en })),
-      deSynonyms(text).then(async (items) => {
-        post({ k: 'syns', items });
-        const words = items.map((s) => s.word);
-        await Promise.all([
-          gtxBatch(words, 'de', 'fa').then((fa) => post({ k: 'synfa', fa })),
-          gtxBatch(words, 'de', 'en').then((en) => post({ k: 'synen', en })),
-        ]);
-      }),
-    ]);
+    tasks.push(gtx(text, 'de', 'en').then((en) => post({ k: 'en', en })));
+    if (s.showSyn) {
+      tasks.push(deSynonyms(text).then((items) => postList(post, 'syn', items, 'de')).catch(() => post({ k: 'syns', items: [] })));
+    }
+    if (grok) tasks.push(aiExamples(text, 'de', post, s, s.showAnt));
+    else if (s.showAnt) post({ k: 'ants', items: [], note: 'German antonyms need Grok: turn it on in Settings.' });
   } else {
     const word = text.toLowerCase();
     post({ k: 'head', word, lang, fa: first });
-    await Promise.allSettled([
-      aiExamples(word, 'en', post),
-      dictionary(word).then((d) => post({ k: 'defs', phonetic: d.phonetic, meanings: d.meanings })),
-      enSynonyms(word).then(async (items) => {
-        post({ k: 'syns', items });
-        const fa = await gtxBatch(items.map((s) => s.word), 'en', 'fa');
-        post({ k: 'synfa', fa });
-      }),
-    ]);
+    tasks.push(dictionary(word).then((d) => post({ k: 'defs', phonetic: d.phonetic, meanings: d.meanings })));
+    if (s.showSyn) tasks.push(enSynonyms(word).then((items) => postList(post, 'syn', items, 'en')));
+    if (s.showAnt) tasks.push(enAntonyms(word).then((items) => postList(post, 'ant', items, 'en')).catch(() => post({ k: 'ants', items: [] })));
+    if (grok) tasks.push(aiExamples(word, 'en', post, s, false));
   }
+  await Promise.allSettled(tasks);
   post({ k: 'done' });
 }
 
@@ -215,6 +249,9 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onConnect) {
       }
     });
   });
+
+  // Settings changed -> drop cached results.
+  chrome.storage.onChanged.addListener(() => cache.clear());
 
   // Toolbar icon = on/off switch.
   const setBadge = (on) => {

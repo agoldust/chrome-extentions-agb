@@ -13,7 +13,7 @@
   let panel = null;
   let port = null;
   const els = {};
-  const state = { text: '', lang: '', resLang: '', x: 0, my: 0, rows: [] };
+  const state = { text: '', lang: '', resLang: '', x: 0, my: 0, rows: [], antRows: [] };
 
   try {
     chrome.storage.local.get('enabled').then((r) => { enabled = r.enabled !== false; });
@@ -126,9 +126,11 @@
     els.defs = h('div', 'defs');
     els.synh = h('div', 'synh');
     els.syns = h('div', 'syns');
+    els.anth = h('div', 'synh');
+    els.ants = h('div', 'syns');
     els.ai = h('div', 'ai');
     els.foot = h('div', 'foot');
-    panel.append(bar, els.fa, els.faAlts, els.en, els.defs, els.synh, els.syns, els.ai, els.foot);
+    panel.append(bar, els.fa, els.faAlts, els.en, els.defs, els.synh, els.syns, els.anth, els.ants, els.ai, els.foot);
     root.append(style, panel);
     document.documentElement.appendChild(host);
     new ResizeObserver(fit).observe(panel);
@@ -166,9 +168,10 @@
     els.phon.textContent = '';
     els.fa.textContent = '\u00a0';
     els.fa.className = 'fa sk';
-    for (const k of ['faAlts', 'en', 'defs', 'synh', 'syns', 'ai', 'foot']) els[k].textContent = '';
+    for (const k of ['faAlts', 'en', 'defs', 'synh', 'syns', 'anth', 'ants', 'ai', 'foot']) els[k].textContent = '';
     for (const c of els.chips.children) c.classList.remove('on');
     state.rows = [];
+    state.antRows = [];
     state.resLang = '';
   }
 
@@ -200,6 +203,38 @@
     els.fa.className = 'fa';
     els.fa.textContent = m.main || '—';
     els.faAlts.textContent = (m.alts || []).join('، ');
+  }
+
+  function buildRows(listEl, headEl, labelEn, labelFa, items, store, emptyMsg) {
+    listEl.textContent = '';
+    headEl.textContent = '';
+    if (!items.length) {
+      listEl.append(h('div', 'muted', emptyMsg));
+      return;
+    }
+    headEl.append(h('span', null, labelEn), h('span', null, labelFa));
+    const german = state.resLang === 'de';
+    for (const s of items) {
+      const row = h('div', 'row');
+      const syn = h('button', 'syn', s.word);
+      const meta = [s.pos, s.related ? 'related' : ''].filter(Boolean).join(' · ');
+      if (meta) syn.append(h('small', null, meta));
+      syn.addEventListener('click', () => lookup(s.word, state.resLang));
+      const fa = h('div', 'rfa sk', '\u00a0');
+      const en = h('div', 'ren' + (!s.def && german ? ' sk' : ''), s.def || (german ? '\u00a0' : ''));
+      row.append(syn, fa, en);
+      listEl.append(row);
+      store.push({ fa, en });
+    }
+  }
+
+  function fillCol(rows, col, arr) {
+    arr.forEach((t, i) => {
+      const r = rows[i];
+      if (!r) return;
+      r[col].className = col === 'fa' ? 'rfa' : 'ren';
+      r[col].textContent = t || (col === 'fa' ? '—' : '');
+    });
   }
 
   function apply(m) {
@@ -235,45 +270,23 @@
           }
         }
         break;
-      case 'syns': {
-        els.syns.textContent = '';
-        els.synh.textContent = '';
-        state.rows = [];
-        if (!m.items.length) {
-          els.syns.append(h('div', 'muted', 'No synonyms found.'));
-          break;
-        }
-        els.synh.append(h('span', null, 'Synonyms'), h('span', null, 'مترادف‌ها'));
-        const german = state.resLang === 'de';
-        for (const s of m.items) {
-          const row = h('div', 'row');
-          const syn = h('button', 'syn', s.word);
-          const meta = [s.pos, s.related ? 'related' : ''].filter(Boolean).join(' · ');
-          if (meta) syn.append(h('small', null, meta));
-          syn.addEventListener('click', () => lookup(s.word, state.resLang));
-          const fa = h('div', 'rfa sk', '\u00a0');
-          const en = h('div', 'ren' + (!s.def && german ? ' sk' : ''), s.def || (german ? '\u00a0' : ''));
-          row.append(syn, fa, en);
-          els.syns.append(row);
-          state.rows.push({ fa, en });
-        }
+      case 'syns':
+        buildRows(els.syns, els.synh, 'Synonyms', 'مترادف‌ها', m.items, (state.rows = []), 'No synonyms found.');
         break;
-      }
-      case 'synfa':
-        m.fa.forEach((t, i) => {
-          const r = state.rows[i];
-          if (!r) return;
-          r.fa.className = 'rfa';
-          r.fa.textContent = t || '—';
-        });
+      case 'ants':
+        buildRows(els.ants, els.anth, 'Antonyms', 'متضادها', m.items, (state.antRows = []), m.note || 'No antonyms found.');
         break;
-      case 'synen':
-        m.en.forEach((t, i) => {
-          const r = state.rows[i];
-          if (!r) return;
-          r.en.className = 'ren';
-          r.en.textContent = t || '';
-        });
+      case 'synfa': fillCol(state.rows, 'fa', m.fa); break;
+      case 'synen': fillCol(state.rows, 'en', m.en); break;
+      case 'antfa': fillCol(state.antRows, 'fa', m.fa); break;
+      case 'anten': fillCol(state.antRows, 'en', m.en); break;
+      case 'off':
+        state.resLang = m.lang;
+        els.word.textContent = m.word;
+        for (const c of els.chips.children) c.classList.toggle('on', c.dataset.l === m.lang);
+        els.fa.className = 'fa';
+        els.fa.textContent = '';
+        els.syns.append(h('div', 'muted', (m.lang === 'de' ? 'German' : 'English') + ' lookups are turned off in Settings (right-click the icon, then Options).'));
         break;
       case 'aipending':
         els.ai.textContent = '';
@@ -299,7 +312,7 @@
         els.ai.append(h('div', 'aierr', 'Grok: ' + m.message));
         break;
       case 'done':
-        for (const r of state.rows) {
+        for (const r of [...state.rows, ...state.antRows]) {
           r.fa.classList.remove('sk');
           r.en.classList.remove('sk');
         }

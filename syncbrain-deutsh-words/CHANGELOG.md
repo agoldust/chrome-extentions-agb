@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.56
+Text selected with the mouse is now drawn with our own highlight (follows the drag) and the default blue browser selection colour is hidden while it exists; two or more selected words are translated in the bottom line. Selections in input fields are left alone.
+
 ## 1.3.55
 When two or more words are selected, the whole selected text (up to 1200 characters) is translated in the bottom line and stays there until the selection is cleared.
 

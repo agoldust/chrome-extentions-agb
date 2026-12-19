@@ -854,8 +854,8 @@
 
   // Highlight colours fade in and out (::highlight cannot use CSS transitions, so the alpha is animated here).
   // colours come from Settings (theme or custom); the opacity of each kind of highlight is fixed
-  const HL_ALPHA = { 'slb-hover': 0.3, 'slb-pin': 0.4, 'slb-active': 0.7, 'slb-word': 0.45, 'slb-hword': 0.5 };
-  const HL_KEY = { 'slb-hover': 'hover', 'slb-pin': 'pin', 'slb-active': 'active', 'slb-word': 'word', 'slb-hword': 'hword' };
+  const HL_ALPHA = { 'slb-hover': 0.3, 'slb-pin': 0.4, 'slb-active': 0.7, 'slb-word': 0.45, 'slb-hword': 0.5, 'slb-sel': 0.5 };
+  const HL_KEY = { 'slb-hover': 'hover', 'slb-pin': 'pin', 'slb-active': 'active', 'slb-word': 'word', 'slb-hword': 'hword', 'slb-sel': 'active' };
   const hexRgb = (hx) => [1, 3, 5].map((i) => parseInt(hx.slice(i, i + 2), 16));
   const HL_COLOR = {};
   function rebuildHL() {
@@ -1031,14 +1031,14 @@
     if (busy) hlRaf = requestAnimationFrame(stepHL);
   }
   function hlOn(name) {
-    return name === 'slb-hover' || name === 'slb-hword' ? sentHover : name === 'slb-pin' ? hlPin : name === 'slb-word' ? hlWord : hlActive;
+    return name === 'slb-sel' ? true : name === 'slb-hover' || name === 'slb-hword' ? sentHover : name === 'slb-pin' ? hlPin : name === 'slb-word' ? hlWord : hlActive;
   }
   function setHL(name, range) {
     if (!hasHL) return;
     if (range && !hlOn(name)) range = null;
     if (range) {
       const hl = new Highlight(range);
-      hl.priority = name === 'slb-hword' ? 3 : name === 'slb-word' ? 2 : name === 'slb-active' ? 1 : 0;
+      hl.priority = name === 'slb-sel' ? 4 : name === 'slb-hword' ? 3 : name === 'slb-word' ? 2 : name === 'slb-active' ? 1 : 0;
       const old = hlRange[name];
       const changed = !old || !hlAlpha[name] || !sameRange(old, range);
       hlRange[name] = range;
@@ -1050,6 +1050,41 @@
     }
     if (!hlRaf) hlRaf = requestAnimationFrame(stepHL);
   }
+
+  // The text the mouse selects is drawn with our own highlight (CSS Highlight API) and the browser default selection colour is
+  // hidden while it exists, so the selection looks the same on every page and is not just a hover. No page DOM is touched.
+  let nativeSelSheet = null;
+  function nativeSelOff(off) {
+    try {
+      if (!nativeSelSheet) {
+        nativeSelSheet = new CSSStyleSheet();
+        nativeSelSheet.replaceSync('::selection{background-color:transparent !important;}');
+      }
+      const rest = document.adoptedStyleSheets.filter((x) => x !== nativeSelSheet);
+      document.adoptedStyleSheets = off ? [...rest, nativeSelSheet] : rest;
+    } catch {}
+  }
+  let selShown = false;
+  function paintSelection() {
+    if (!hasHL) return;
+    const a = document.activeElement;
+    const editing = a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable);
+    const sel = window.getSelection();
+    const txt = sel && sel.rangeCount && !sel.isCollapsed ? sel.toString().trim() : '';
+    if (!enabled || editing || !txt) {
+      if (selShown) { selShown = false; setHL('slb-sel', null); nativeSelOff(false); }
+      return;
+    }
+    const wasShown = selShown;
+    selShown = true;
+    nativeSelOff(true);
+    setHL('slb-sel', sel.getRangeAt(0).cloneRange());
+    hlAlpha['slb-sel'] = 1; // follows the mouse while dragging: no fade-in
+    hlTarget['slb-sel'] = 1;
+    paintHL();
+    if (!wasShown && !hlRaf) hlRaf = requestAnimationFrame(stepHL);
+  }
+  document.addEventListener('selectionchange', paintSelection);
   // One bracket per text line. Inner line ends get an arrow head instead of a tick, so a sentence that wraps
   // onto the next line reads as one continuous bracket.
   function groupLines(rects) {

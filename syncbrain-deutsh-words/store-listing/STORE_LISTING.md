@@ -1,12 +1,12 @@
 # Chrome Web Store listing — SyncBrain Words
 
-Version prepared: 1.3.29. Nothing has been submitted.
+Version prepared: 1.3.76. Nothing has been submitted.
 
 ## Name
 SyncBrain Words
 
 ## Summary (max 132 characters)
-Select or click a German or English word: synonyms, antonyms and Persian/English meanings in a small card.
+Click or select a German or English word or sentence: synonyms, antonyms, Persian/English meanings and a live translation line.
 
 ## Category
 Productivity (alternative: Education)
@@ -24,7 +24,11 @@ Click a word on any page, or select it, and a small card appears next to it:
 - Click any synonym to see its own meaning
 - Double-click a word to translate its whole sentence
 
-Highlights show which sentence a word belongs to, and a bracket links the card to the word. Every feature can be switched on or off in Settings: Persian meanings, English meanings, synonyms, antonyms, click-to-translate, each highlight, and the animation speed.
+A translation line at the bottom of the page translates the sentence under the mouse, and any text you select with the mouse, as you read. The line steps aside or moves to the top when the card would cover it. Selected text gets its own highlight, so it is easy to see.
+
+Highlights show which sentence a word belongs to, and a bracket links the card to the word. The card and the translation line sit above the pop-ups of other extensions.
+
+Make it yours in Settings: switch Persian meanings, English meanings, synonyms, antonyms, click-to-translate and each highlight on or off; choose a colour theme or your own colours; set font, size, colour and background of the translation line; set the animation speed; and choose the interface language (English, Persian or German).
 
 Privacy: the extension has no server and no analytics. Only the word or sentence you look up is sent to the dictionary and translation services listed in the privacy policy. Settings stay in your browser.
 

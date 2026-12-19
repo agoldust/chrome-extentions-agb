@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.76
+Description updated to what the extension does now: manifest description, store listing (summary and detailed description: sentence translation, live translation line, own selection highlight, top-layer card, style settings, interface language) and the settings list in the privacy policy.
+
 ## 1.3.75
 Interface language: new switch at the top of Settings (English, Persian, German). It translates the whole Settings page and the fixed texts of the pop-up card (tooltips, headings, messages). New file i18n.js holds the texts; the choice is saved and applies to open pages at once.
 

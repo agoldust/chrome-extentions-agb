@@ -29,7 +29,7 @@ has no server of its own and the developer never receives your lookups.
 
 ## What is stored
 
-Your settings (language switches, on/off options, animation speed) are stored
+Your settings (language switches, on/off options, colours, translation-line style, animation speed, interface language) are stored
 only in your browser, in `chrome.storage.local`. They are never sent to the
 developer and never sold. Removing the extension deletes them.
 

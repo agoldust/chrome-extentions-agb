@@ -1,4 +1,6 @@
 // SyncBrain Words - service worker.
+if (typeof importScripts === 'function') importScripts('ai.js');
+else globalThis.aiChat = require('./ai.js').aiChat;
 // Streams results to the page in small pieces so the card fills in progressively.
 
 const TIMEOUT_MS = 8000;
@@ -42,7 +44,11 @@ async function dictionary(word) {
   try {
     const data = await getJson('https://api.dictionaryapi.dev/v2/entries/en/' + encodeURIComponent(word));
     const e = data[0];
+    const audios = (e.phonetics || []).map((p) => p.audio).filter(Boolean);
+    let audio = audios.find((a) => a.includes('-us')) || audios[0] || '';
+    if (audio.startsWith('//')) audio = 'https:' + audio;
     return {
+      audio,
       phonetic: e.phonetic || (e.phonetics || []).find((p) => p.text)?.text || '',
       meanings: (e.meanings || []).slice(0, 3).map((m) => ({
         pos: m.partOfSpeech,
@@ -50,7 +56,7 @@ async function dictionary(word) {
       })),
     };
   } catch {
-    return { phonetic: '', meanings: [] };
+    return { phonetic: '', meanings: [], audio: '' };
   }
 }
 
@@ -107,7 +113,7 @@ async function deSynonyms(word) {
 
 const DEFAULTS = {
   langEn: true, langDe: true, showSyn: true, showAnt: true,
-  grokOn: false, grokKey: '', grokModel: 'grok-4.7',
+  aiOn: undefined, providers: [], activeProvider: '',
 };
 async function getSettings() {
   if (typeof chrome === 'undefined' || !chrome.storage) return { ...DEFAULTS };
@@ -138,48 +144,41 @@ async function postList(post, key, items, sl) {
   }
 }
 
-// Optional Grok (xAI): example sentences, and German antonyms (OpenThesaurus has none).
-// The key lives only in chrome.storage.local.
-async function aiExamples(word, lang, post, s, wantAnts) {
+function activeProvider(s) {
+  let p = (s.providers || []).find((x) => x.id === s.activeProvider) || (s.providers || [])[0];
+  if (!p && s.grokKey) {
+    // settings saved by version 1.1
+    p = { name: 'Grok', type: 'openai', baseUrl: 'https://api.x.ai/v1', key: s.grokKey, model: s.grokModel || 'grok-4.7' };
+  }
+  return p && p.key ? p : null;
+}
+
+// Optional AI provider (added in Settings): example sentences, and German antonyms (OpenThesaurus has none).
+// Keys live only in chrome.storage.local.
+async function aiExamples(word, lang, post, prov, wantAnts) {
   post({ k: 'aipending' });
   try {
-    const res = await fetch('https://api.x.ai/v1/chat/completions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + s.grokKey },
-      body: JSON.stringify({
-        model: s.grokModel || 'grok-4.7',
-        temperature: 0.4,
-        messages: [
-          { role: 'system', content: 'You are a concise language tutor. Reply with JSON only, no markdown.' },
-          {
-            role: 'user',
-            content:
-              `Word (${lang === 'de' ? 'German' : 'English'}): "${word}". Give 3 short, simple example sentences ` +
-              'in that same language, using IT / programming / office contexts, each with a Persian translation.' +
-              (wantAnts ? ' Also give up to 6 antonyms (opposites) of the word in that language, base forms; empty list if none.' : '') +
-              ' JSON only: {"examples":[{"s":"...","fa":"..."}]' + (wantAnts ? ',"antonyms":["..."]' : '') + '}',
-          },
-        ],
-      }),
-      signal: AbortSignal.timeout(45000),
-    });
-    if (!res.ok) throw new Error('Grok HTTP ' + res.status);
-    const data = await res.json();
-    const txt = data.choices?.[0]?.message?.content || '';
+    const user =
+      `Word (${lang === 'de' ? 'German' : 'English'}): "${word}". Give 3 short, simple example sentences ` +
+      'in that same language, using IT / programming / office contexts, each with a Persian translation.' +
+      (wantAnts ? ' Also give up to 6 antonyms (opposites) of the word in that language, base forms; empty list if none.' : '') +
+      ' JSON only: {"examples":[{"s":"...","fa":"..."}]' + (wantAnts ? ',"antonyms":["..."]' : '') + '}';
+    const txt = await aiChat(prov, 'You are a concise language tutor. Reply with JSON only, no markdown.', user);
     const obj = JSON.parse(txt.match(/\{[\s\S]*\}/)[0]);
-    post({ k: 'ai', examples: (obj.examples || []).slice(0, 3) });
+    post({ k: 'ai', by: prov.name, examples: (obj.examples || []).slice(0, 3) });
     if (wantAnts) {
       const items = (obj.antonyms || []).slice(0, 6).map((w) => ({ word: String(w), pos: '', def: '', related: false }));
       await postList(post, 'ant', items, 'de');
     }
   } catch (e) {
     post({ k: 'aierr', message: String((e && e.message) || e) });
-    if (wantAnts) post({ k: 'ants', items: [], note: 'Grok request failed, so no antonyms.' });
+    if (wantAnts) post({ k: 'ants', items: [], note: 'The AI request failed, so no antonyms.' });
   }
 }
 
-async function run(raw, forcedLang, post) {
+async function run(raw, forcedLang, post, light = false) {
   const s = await getSettings();
+  if (light) Object.assign(s, { showSyn: false, showAnt: false, aiOn: false, grokOn: false, langEn: true, langDe: true });
   const text = raw.replace(/\s+/g, ' ').trim();
   const single = /^[\p{L}][\p{L}'’-]*$/u.test(text);
   let forced = forcedLang || '';
@@ -203,7 +202,7 @@ async function run(raw, forcedLang, post) {
     return;
   }
 
-  const grok = s.grokOn && s.grokKey;
+  const prov = (s.aiOn ?? s.grokOn) ? activeProvider(s) : null;
   const tasks = [];
   if (lang === 'de') {
     post({ k: 'head', word: text, lang, fa: first });
@@ -211,15 +210,15 @@ async function run(raw, forcedLang, post) {
     if (s.showSyn) {
       tasks.push(deSynonyms(text).then((items) => postList(post, 'syn', items, 'de')).catch(() => post({ k: 'syns', items: [] })));
     }
-    if (grok) tasks.push(aiExamples(text, 'de', post, s, s.showAnt));
-    else if (s.showAnt) post({ k: 'ants', items: [], note: 'German antonyms need Grok: turn it on in Settings.' });
+    if (prov) tasks.push(aiExamples(text, 'de', post, prov, s.showAnt));
+    else if (s.showAnt) post({ k: 'ants', items: [], note: 'German antonyms need an AI provider: add one in Settings.' });
   } else {
     const word = text.toLowerCase();
     post({ k: 'head', word, lang, fa: first });
-    tasks.push(dictionary(word).then((d) => post({ k: 'defs', phonetic: d.phonetic, meanings: d.meanings })));
+    tasks.push(dictionary(word).then((d) => post({ k: 'defs', phonetic: d.phonetic, meanings: d.meanings, audio: d.audio })));
     if (s.showSyn) tasks.push(enSynonyms(word).then((items) => postList(post, 'syn', items, 'en')));
     if (s.showAnt) tasks.push(enAntonyms(word).then((items) => postList(post, 'ant', items, 'en')).catch(() => post({ k: 'ants', items: [] })));
-    if (grok) tasks.push(aiExamples(word, 'en', post, s, false));
+    if (prov) tasks.push(aiExamples(word, 'en', post, prov, false));
   }
   await Promise.allSettled(tasks);
   post({ k: 'done' });
@@ -232,7 +231,7 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onConnect) {
     port.onDisconnect.addListener(() => (alive = false));
     port.onMessage.addListener(async (msg) => {
       if (!msg || typeof msg.text !== 'string') return;
-      const key = msg.text.toLowerCase().trim() + '|' + (msg.lang || 'auto');
+      const key = msg.text.toLowerCase().trim() + '|' + (msg.lang || 'auto') + (msg.light ? '|l' : '');
       const send = (m) => {
         if (!alive) return;
         try { port.postMessage(m); } catch {}
@@ -241,13 +240,40 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onConnect) {
       const log = [];
       const post = (m) => { log.push(m); send(m); };
       try {
-        await run(msg.text, msg.lang, post);
+        await run(msg.text, msg.lang, post, !!msg.light);
         if (!log.some((m) => m.k === 'aierr')) cache.set(key, log);
         if (cache.size > 300) cache.delete(cache.keys().next().value);
       } catch (e) {
         send({ k: 'err', message: String((e && e.message) || e) });
       }
     });
+  });
+
+  // Pronunciation: human recording (English, Free Dictionary) -> Google Translate voice -> browser voice.
+  async function ensureOffscreen() {
+    try {
+      await chrome.offscreen.createDocument({
+        url: 'offscreen.html',
+        reasons: ['AUDIO_PLAYBACK'],
+        justification: 'Play word pronunciation',
+      });
+    } catch (e) {
+      if (!/single offscreen/i.test(String(e && e.message))) throw e;
+    }
+  }
+  chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+    if (msg?.type !== 'speak' || typeof msg.text !== 'string') return;
+    const lang = msg.lang === 'de' ? 'de' : 'en';
+    const urls = [];
+    if (msg.audio && /^https:\/\//.test(msg.audio)) urls.push(msg.audio);
+    urls.push(
+      `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${lang}&q=${encodeURIComponent(msg.text.slice(0, 200))}`
+    );
+    ensureOffscreen()
+      .then(() => chrome.runtime.sendMessage({ target: 'offscreen', urls, text: msg.text, lang }))
+      .then((r) => sendResponse(r))
+      .catch((e) => sendResponse({ ok: false, error: String((e && e.message) || e) }));
+    return true;
   });
 
   // Settings changed -> drop cached results.

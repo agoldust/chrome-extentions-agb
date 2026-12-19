@@ -4,46 +4,73 @@
 <meta charset="utf-8">
 <title>SyncBrain Words - Settings</title>
 <style>
-  body { font: 14px/1.5 "Segoe UI", system-ui, sans-serif; max-width: 580px; margin: 32px auto; padding: 0 16px; color: #111827; }
-  h1 { font-size: 20px; } h2 { font-size: 15px; margin: 24px 0 4px; }
+  body { font: 14px/1.5 "Segoe UI", system-ui, sans-serif; max-width: 640px; margin: 32px auto; padding: 0 16px; color: #111827; }
+  h1 { font-size: 20px; display: flex; align-items: center; gap: 10px; } h1 img { width: 32px; height: 32px; border-radius: 8px; } h2 { font-size: 15px; margin: 26px 0 4px; }
   label.c { display: block; margin-top: 8px; }
-  label.t { display: block; margin-top: 14px; font-weight: 600; }
-  input[type=text], input[type=password] { width: 100%; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 8px; font: inherit; }
-  .row { margin-top: 14px; display: flex; gap: 8px; align-items: center; }
-  button { padding: 8px 14px; border: none; border-radius: 8px; background: #4f46e5; color: #fff; font: inherit; cursor: pointer; }
+  label.t { display: block; margin-top: 10px; font-weight: 600; font-size: 13px; }
+  input[type=text], input[type=password], select { width: 100%; padding: 7px 10px; border: 1px solid #d1d5db; border-radius: 8px; font: inherit; background: #fff; }
+  button { padding: 7px 13px; border: none; border-radius: 8px; background: #4f46e5; color: #fff; font: inherit; cursor: pointer; }
   button.sec { background: #e5e7eb; color: #111827; }
-  .hint { color: #6b7280; font-size: 12px; margin-top: 4px; }
-  #msg { margin-top: 12px; min-height: 1.4em; }
+  button.danger { background: #fee2e2; color: #991b1b; }
+  .hint { color: #6b7280; font-size: 12px; margin-top: 3px; }
+  .prov { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin-top: 8px; border: 1px solid #e5e7eb; border-radius: 10px; }
+  .prov .info { flex: 1; min-width: 0; }
+  .prov .meta { color: #6b7280; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #form { display: none; margin-top: 12px; padding: 12px; border: 1px solid #c7d2fe; border-radius: 10px; background: #f8faff; }
+  .row { margin-top: 12px; display: flex; gap: 8px; }
+  #msg { margin-top: 14px; min-height: 1.4em; }
 </style>
 </head>
 <body>
-  <h1>SyncBrain Words · Settings</h1>
+  <h1><img src="icons/icon48.png" alt="">SyncBrain Words · Settings</h1>
 
   <h2>Languages</h2>
   <label class="c"><input type="checkbox" id="langEn"> English words</label>
   <label class="c"><input type="checkbox" id="langDe"> German words (Deutsch)</label>
-  <div class="hint">A language that is off shows only a short note when you select a word in it.</div>
 
   <h2>What to show</h2>
   <label class="c"><input type="checkbox" id="showSyn"> Synonyms (مترادف)</label>
   <label class="c"><input type="checkbox" id="showAnt"> Antonyms (متضاد)</label>
-  <div class="hint">English antonyms come from Datamuse. German antonyms need Grok (below), because OpenThesaurus has none.</div>
+  <div class="hint">English antonyms come from Datamuse. German antonyms need an AI provider (below), because OpenThesaurus has none.</div>
 
-  <h2>Grok (xAI)</h2>
-  <label class="c"><input type="checkbox" id="grokOn"> Use Grok: 3 example sentences (IT / office + Persian) and German antonyms</label>
-  <label class="t" for="grokKey">xAI API key</label>
-  <input type="password" id="grokKey" placeholder="xai-..." autocomplete="off">
-  <div class="hint">Stored only in this browser (chrome.storage.local). Never written to the extension files or to git.</div>
-  <label class="t" for="grokModel">Model</label>
-  <input type="text" id="grokModel" placeholder="grok-4.7">
-  <div class="hint">Model names change over time; check docs.x.ai if requests fail.</div>
+  <h2>AI providers (API keys)</h2>
+  <label class="c"><input type="checkbox" id="aiOn"> Use the selected provider: 3 example sentences (IT / office + Persian) and German antonyms</label>
+  <div id="list"></div>
+  <div class="row"><button id="add">+ Add API</button></div>
 
-  <div class="row">
-    <button id="save">Save</button>
-    <button id="test" class="sec">Test key</button>
-    <button id="clear" class="sec">Remove key</button>
+  <div id="form">
+    <label class="t" for="preset">Preset</label>
+    <select id="preset">
+      <option value="grok">Grok (xAI)</option>
+      <option value="openai">OpenAI</option>
+      <option value="anthropic">Anthropic (Claude)</option>
+      <option value="openrouter">OpenRouter</option>
+      <option value="custom">Custom (OpenAI-compatible)</option>
+    </select>
+    <label class="t" for="name">Name</label>
+    <input type="text" id="name">
+    <label class="t" for="type">API type</label>
+    <select id="type">
+      <option value="openai">OpenAI-compatible (/chat/completions)</option>
+      <option value="anthropic">Anthropic (/v1/messages)</option>
+    </select>
+    <label class="t" for="baseUrl">Base URL</label>
+    <input type="text" id="baseUrl" placeholder="https://api.x.ai/v1">
+    <label class="t" for="key">API key</label>
+    <input type="password" id="key" placeholder="paste the key here" autocomplete="off">
+    <div class="hint">Stored only in this browser (chrome.storage.local). Never written to the extension files or to git.</div>
+    <label class="t" for="model">Model</label>
+    <input type="text" id="model">
+    <div class="hint">Model names change over time; check the provider's docs if requests fail.</div>
+    <div class="row">
+      <button id="saveProv">Save</button>
+      <button id="testProv" class="sec">Test</button>
+      <button id="cancel" class="sec">Cancel</button>
+    </div>
   </div>
+
   <div id="msg"></div>
+  <script src="ai.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

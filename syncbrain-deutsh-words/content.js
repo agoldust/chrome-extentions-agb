@@ -13,7 +13,8 @@
   let panel = null;
   let port = null;
   const els = {};
-  const state = { text: '', lang: '', resLang: '', x: 0, my: 0, rows: [], antRows: [] };
+  const detailPorts = new Set();
+  const state = { range: null, fx: 0, fy: 0, first: null, last: null, audio: '', text: '', lang: '', resLang: '', x: 0, my: 0, rows: [], antRows: [] };
 
   try {
     chrome.storage.local.get('enabled').then((r) => { enabled = r.enabled !== false; });
@@ -56,8 +57,11 @@
     .defs .p { font-style: italic; color: #6b7280; margin-right: 6px; }
     .synh { display: flex; justify-content: space-between; margin: 12px 0 2px; font-size: 11px; font-weight: 700;
       text-transform: uppercase; letter-spacing: .05em; color: #6b7280; }
-    .row { display: grid; grid-template-columns: 120px 115px 1fr; gap: 8px; padding: 5px 0;
+    .row { display: grid; grid-template-columns: 24px 110px 110px 1fr; gap: 8px; padding: 5px 0;
       border-top: 1px solid #f1f5f9; align-items: start; }
+    .rspk { border: none; background: none; cursor: pointer; font-size: 13px; line-height: 1; padding: 2px;
+      border-radius: 6px; color: #6b7280; }
+    .rspk:hover { background: #eef2ff; }
     .syn { all: unset; cursor: pointer; font-weight: 600; color: #111827; }
     .syn:hover { color: #4f46e5; text-decoration: underline; }
     .syn small { display: block; font-weight: 400; font-size: 11px; color: #9ca3af; }
@@ -72,6 +76,23 @@
     .ex .s { color: #111827; }
     .ex .f { direction: rtl; text-align: right; color: #4f46e5; font-family: Vazirmatn, "Segoe UI", Tahoma, sans-serif; }
     .aierr { margin-top: 8px; color: #b45309; font-size: 11px; }
+    .wire { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; pointer-events: none;
+      overflow: visible; display: none; }
+    .logo { width: 20px; height: 20px; border-radius: 5px; flex: none; }
+    .brand { display: flex; align-items: center; justify-content: flex-end; gap: 5px; margin-top: 6px;
+      font-size: 10.5px; color: #9ca3af; }
+    .brand img { width: 12px; height: 12px; border-radius: 3px; }
+    .detail { margin: 2px 0 8px 24px; padding: 8px 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; }
+    .dfa { direction: rtl; text-align: right; font-weight: 700; color: #4f46e5; min-height: 20px;
+      font-family: Vazirmatn, "Segoe UI", Tahoma, sans-serif; }
+    .dalts { direction: rtl; text-align: right; color: #4b5563; font-family: Vazirmatn, "Segoe UI", Tahoma, sans-serif; }
+    .den { margin-top: 3px; color: #374151; }
+    .den b { color: #0e7490; font-size: 11px; margin-right: 6px; }
+    .dd { margin-top: 3px; color: #374151; font-size: 12px; }
+    .dd i { color: #6b7280; margin-right: 5px; }
+    .dbar { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: #6b7280; }
+    .dbar .link { all: unset; cursor: pointer; margin-left: auto; font-size: 11px; color: #4f46e5; }
+    .dbar .link:hover { text-decoration: underline; }
     .foot { margin-top: 8px; font-size: 10.5px; color: #9ca3af; }
     .sk { color: transparent !important; border-radius: 4px; min-height: 1em;
       background: linear-gradient(90deg, #eef2f7 25%, #e2e8f0 37%, #eef2f7 63%); background-size: 400% 100%;
@@ -80,7 +101,7 @@
     @media (prefers-color-scheme: dark) {
       .panel { background: #1e293b; color: #f1f5f9; border-color: #334155; }
       .chips { background: #0f172a; } .icon:hover { background: #0f172a; }
-      .fa, .rfa, .ex .f { color: #a5b4fc; } .ex .s { color: #f1f5f9; } .ex { border-top-color: #334155; } .faalts, .enline, .ren, .defs .d { color: #cbd5e1; }
+      .fa, .rfa, .ex .f, .dfa { color: #a5b4fc; } .detail { background: #0f172a; border-color: #334155; } .den, .dd, .dalts { color: #cbd5e1; } .ex .s { color: #f1f5f9; } .ex { border-top-color: #334155; } .faalts, .enline, .ren, .defs .d { color: #cbd5e1; }
       .enline b { color: #67e8f9; } .row { border-top-color: #334155; } .syn { color: #f1f5f9; }
       .sk { background: linear-gradient(90deg, #334155 25%, #475569 37%, #334155 63%); background-size: 400% 100%; }
     }
@@ -103,6 +124,11 @@
     panel = h('div', 'panel');
 
     const bar = h('div', 'bar');
+    const logo = h('img', 'logo');
+    logo.src = chrome.runtime.getURL('icons/icon48.png');
+    logo.title = 'SyncBrain Words';
+    logo.alt = '';
+    logo.addEventListener('error', () => logo.remove());
     els.word = h('span', 'word');
     els.phon = h('span', 'phon');
     els.chips = h('span', 'chips');
@@ -114,11 +140,11 @@
       els.chips.append(b);
     }
     els.spk = h('button', 'icon', '🔊');
-    els.spk.title = 'Pronounce';
-    els.spk.addEventListener('click', speak);
+    els.spk.title = 'Pronounce (human recording when available)';
+    els.spk.addEventListener('click', () => speak(state.text, state.audio));
     els.x = h('button', 'icon', '✕');
     els.x.addEventListener('click', closePanel);
-    bar.append(els.word, els.phon, els.chips, els.spk, els.x);
+    bar.append(logo, els.word, els.phon, els.chips, els.spk, els.x);
 
     els.fa = h('div', 'fa');
     els.faAlts = h('div', 'faalts');
@@ -130,40 +156,125 @@
     els.ants = h('div', 'syns');
     els.ai = h('div', 'ai');
     els.foot = h('div', 'foot');
-    panel.append(bar, els.fa, els.faAlts, els.en, els.defs, els.synh, els.syns, els.anth, els.ants, els.ai, els.foot);
-    root.append(style, panel);
+    const brand = h('div', 'brand');
+    const bi = h('img');
+    bi.src = chrome.runtime.getURL('icons/icon48.png');
+    bi.alt = '';
+    bi.addEventListener('error', () => bi.remove());
+    brand.append(bi, document.createTextNode('SyncBrain Words'));
+    els.brand = brand;
+    panel.append(bar, els.fa, els.faAlts, els.en, els.defs, els.synh, els.syns, els.anth, els.ants, els.ai, els.foot, els.brand);
+    const NS = 'http://www.w3.org/2000/svg';
+    els.svg = document.createElementNS(NS, 'svg');
+    els.svg.setAttribute('class', 'wire');
+    els.path = document.createElementNS(NS, 'path');
+    for (const [k, v] of Object.entries({ fill: 'none', stroke: '#6366f1', 'stroke-width': '1.8',
+      'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) els.path.setAttribute(k, v);
+    els.dot = document.createElementNS(NS, 'circle');
+    els.dot.setAttribute('r', '3');
+    els.dot.setAttribute('fill', '#6366f1');
+    els.svg.append(els.path, els.dot);
+    root.append(style, els.svg, panel);
     document.documentElement.appendChild(host);
     new ResizeObserver(fit).observe(panel);
   }
 
+  const GAP = 24;
+
+  // Rects of the selected text (first and last line), re-read from the saved range so they follow scrolling.
+  function computeSel() {
+    let rects = [];
+    try {
+      if (state.range) rects = Array.from(state.range.getClientRects()).filter((r) => r.width > 1 && r.height > 1);
+    } catch {}
+    if (!rects.length) {
+      const fb = { left: state.fx - 24, right: state.fx + 24, top: state.fy - 8, bottom: state.fy + 6 };
+      state.first = state.last = fb;
+      return;
+    }
+    const span = (a) => ({
+      left: Math.min(...a.map((r) => r.left)),
+      right: Math.max(...a.map((r) => r.right)),
+      top: Math.min(...a.map((r) => r.top)),
+      bottom: Math.max(...a.map((r) => r.bottom)),
+    });
+    const first = rects[0];
+    const last = rects[rects.length - 1];
+    state.first = span(rects.filter((r) => Math.abs(r.top - first.top) < 4));
+    state.last = span(rects.filter((r) => Math.abs(r.top - last.top) < 4));
+  }
+
+  // A bracket under (or over) the selected word, with a wire from it to the card.
+  function drawLink(side, left, w, top, hgt) {
+    if (side === 'none') {
+      els.svg.style.display = 'none';
+      return;
+    }
+    const r = side === 'below' ? state.last : state.first;
+    const L = Math.max(0, r.left);
+    const R = Math.min(window.innerWidth, r.right);
+    const cx = (L + R) / 2;
+    const y0 = side === 'below' ? r.bottom + 1 : r.top - 1;
+    const y1 = side === 'below' ? y0 + 6 : y0 - 6;
+    const yEnd = side === 'below' ? top : top + hgt;
+    const ym = (y1 + yEnd) / 2;
+    const cx2 = Math.max(left + 16, Math.min(cx, left + w - 16));
+    els.path.setAttribute('d', `M${L} ${y0} V${y1} H${R} V${y0} M${cx} ${y1} V${ym} H${cx2} V${yEnd}`);
+    els.dot.setAttribute('cx', cx2);
+    els.dot.setAttribute('cy', yEnd);
+    els.svg.style.display = 'block';
+  }
+
   function fit() {
     if (!panel || panel.style.display === 'none') return;
+    computeSel();
     const w = panel.offsetWidth;
     const hgt = panel.offsetHeight;
-    const left = Math.max(8, Math.min(state.x, window.innerWidth - w - 8));
-    let top = state.my + 18;
-    if (top + hgt > window.innerHeight - 8) top = state.my - hgt - 10;
-    top = Math.max(8, Math.min(top, window.innerHeight - hgt - 8));
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const below = state.last;
+    const above = state.first;
+    const left = Math.max(8, Math.min(below.left - 8, vw - w - 8));
+    let top;
+    let side;
+    if (below.bottom + GAP + hgt <= vh - 8) {
+      top = below.bottom + GAP;
+      side = 'below';
+    } else if (above.top - GAP - hgt >= 8) {
+      top = above.top - GAP - hgt;
+      side = 'above';
+    } else {
+      top = Math.max(8, Math.min(below.bottom + GAP, vh - hgt - 8));
+      side = top >= below.bottom + 10 ? 'below' : 'none';
+    }
     panel.style.left = left + 'px';
     panel.style.top = top + 'px';
+    drawLink(side, left, w, top, hgt);
+  }
+
+  function dropDetails() {
+    for (const p of detailPorts) {
+      try { p.disconnect(); } catch {}
+    }
+    detailPorts.clear();
   }
 
   function closePanel() {
+    dropDetails();
     try { if (port) port.disconnect(); } catch {}
     port = null;
     if (panel) panel.style.display = 'none';
+    if (els.svg) els.svg.style.display = 'none';
   }
 
-  function speak() {
+  function speak(text, audio) {
     try {
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(state.text);
-      u.lang = state.resLang === 'de' ? 'de-DE' : 'en-US';
-      speechSynthesis.speak(u);
+      chrome.runtime.sendMessage({ type: 'speak', text: text || state.text, lang: state.resLang || 'en', audio: audio || '' });
     } catch {}
   }
 
   function resetPanel(text) {
+    dropDetails();
     els.word.textContent = text;
     els.phon.textContent = '';
     els.fa.textContent = '\u00a0';
@@ -172,6 +283,7 @@
     for (const c of els.chips.children) c.classList.remove('on');
     state.rows = [];
     state.antRows = [];
+    state.audio = '';
     state.resLang = '';
   }
 
@@ -205,6 +317,79 @@
     els.faAlts.textContent = (m.alts || []).join('، ');
   }
 
+  // Click on a suggested word: open its info right under it (the main card stays as is).
+  function toggleDetail(detail, word) {
+    if (detail.style.display === 'block') {
+      detail.style.display = 'none';
+      return;
+    }
+    detail.style.display = 'block';
+    if (detail._r) return;
+    const r = (detail._r = {
+      fa: h('div', 'dfa sk', '\u00a0'),
+      alts: h('div', 'dalts'),
+      en: h('div', 'den'),
+      defs: h('div', 'dd-wrap'),
+      phon: h('span', null),
+      audio: '',
+    });
+    const bar = h('div', 'dbar');
+    const sp = h('button', 'rspk', '🔊');
+    sp.title = 'Pronounce';
+    sp.addEventListener('click', () => speak(word, r.audio));
+    const open = h('button', 'link', 'Search as main word ↗');
+    open.addEventListener('click', () => lookup(word, state.resLang));
+    bar.append(sp, r.phon, open);
+    detail.append(r.fa, r.alts, r.en, r.defs, bar);
+    let p;
+    try {
+      p = chrome.runtime.connect({ name: 'lookup' });
+    } catch {
+      r.fa.className = 'dfa';
+      r.fa.textContent = '';
+      r.en.textContent = 'Extension was updated; refresh the page.';
+      return;
+    }
+    detailPorts.add(p);
+    p.onMessage.addListener((m) => applyDetail(r, m));
+    p.postMessage({ text: word, lang: state.resLang, light: true });
+  }
+
+  function applyDetail(r, m) {
+    switch (m.k) {
+      case 'head':
+        r.fa.className = 'dfa';
+        r.fa.textContent = m.fa.main || '—';
+        r.alts.textContent = (m.fa.alts || []).join('، ');
+        break;
+      case 'en':
+        r.en.textContent = '';
+        r.en.append(h('b', null, 'EN'), document.createTextNode([m.en.main, ...m.en.alts].filter(Boolean).join(', ')));
+        break;
+      case 'defs':
+        r.phon.textContent = m.phonetic || '';
+        r.audio = m.audio || '';
+        r.defs.textContent = '';
+        for (const mean of m.meanings) {
+          for (const d of mean.defs.slice(0, 1)) {
+            const row = h('div', 'dd');
+            row.append(h('i', null, mean.pos), document.createTextNode(d));
+            r.defs.append(row);
+          }
+        }
+        break;
+      case 'done':
+        r.fa.classList.remove('sk');
+        break;
+      case 'err':
+        r.fa.className = 'dfa';
+        r.fa.textContent = '';
+        r.en.textContent = 'Lookup failed.';
+        break;
+    }
+    fit();
+  }
+
   function buildRows(listEl, headEl, labelEn, labelFa, items, store, emptyMsg) {
     listEl.textContent = '';
     headEl.textContent = '';
@@ -215,15 +400,22 @@
     headEl.append(h('span', null, labelEn), h('span', null, labelFa));
     const german = state.resLang === 'de';
     for (const s of items) {
+      const item = h('div', 'item');
+      const detail = h('div', 'detail');
+      detail.style.display = 'none';
       const row = h('div', 'row');
       const syn = h('button', 'syn', s.word);
       const meta = [s.pos, s.related ? 'related' : ''].filter(Boolean).join(' · ');
       if (meta) syn.append(h('small', null, meta));
-      syn.addEventListener('click', () => lookup(s.word, state.resLang));
+      syn.addEventListener('click', () => toggleDetail(detail, s.word));
       const fa = h('div', 'rfa sk', '\u00a0');
       const en = h('div', 'ren' + (!s.def && german ? ' sk' : ''), s.def || (german ? '\u00a0' : ''));
-      row.append(syn, fa, en);
-      listEl.append(row);
+      const sp = h('button', 'rspk', '🔊');
+      sp.title = 'Pronounce';
+      sp.addEventListener('click', () => speak(s.word, ''));
+      row.append(sp, syn, fa, en);
+      item.append(row, detail);
+      listEl.append(item);
       store.push({ fa, en });
     }
   }
@@ -261,6 +453,7 @@
       }
       case 'defs':
         els.phon.textContent = m.phonetic || '';
+        state.audio = m.audio || '';
         els.defs.textContent = '';
         for (const mean of m.meanings) {
           for (const d of mean.defs) {
@@ -291,14 +484,14 @@
       case 'aipending':
         els.ai.textContent = '';
         els.ai.append(h('div', 'aih'));
-        els.ai.firstChild.append(h('span', null, 'Examples · Grok'), h('span', null, 'مثال‌ها'));
+        els.ai.firstChild.append(h('span', null, 'Examples · AI'), h('span', null, 'مثال‌ها'));
         for (let i = 0; i < 3; i++) els.ai.append(h('div', 'ex sk', '\u00a0\n\u00a0'));
         break;
       case 'ai': {
         els.ai.textContent = '';
         if (!m.examples.length) break;
         const hd = h('div', 'aih');
-        hd.append(h('span', null, 'Examples · Grok'), h('span', null, 'مثال‌ها'));
+        hd.append(h('span', null, 'Examples · AI'), h('span', null, 'مثال‌ها'));
         els.ai.append(hd);
         for (const ex of m.examples) {
           const row = h('div', 'ex');
@@ -342,8 +535,10 @@
         const text = selectedText();
         if (!text || text.length > MAX_LEN || text.split(' ').length > MAX_WORDS || !LATIN.test(text)) return;
         if (text === state.text && panel && panel.style.display === 'block') return;
-        state.x = x;
-        state.my = y;
+        const sel = window.getSelection();
+        state.range = sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+        state.fx = x;
+        state.fy = y;
         lookup(text, '');
       }, 20);
     },
@@ -361,6 +556,12 @@
     },
     true
   );
+
+  const refit = () => {
+    if (panel && panel.style.display === 'block') fit();
+  };
+  document.addEventListener('scroll', refit, true);
+  window.addEventListener('resize', refit);
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closePanel();

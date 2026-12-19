@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.45
+The cursor over sentences is a thin horizontal line (faded, with a soft shadow) instead of a vertical one.
+
 ## 1.3.44
 Fix: the card now also shrinks smoothly (the maximum height used to cut it short at once).
 

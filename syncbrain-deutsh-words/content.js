@@ -1139,7 +1139,7 @@
 
   // While the mouse is over a sentence it turns into a dot, and the word under it is highlighted too.
   const dotCursor = () =>
-    'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'16\' height=\'22\'%3E%3Cdefs%3E%3Cfilter id=\'b\' x=\'-100%25\' y=\'-20%25\' width=\'300%25\' height=\'140%25\'%3E%3CfeGaussianBlur stdDeviation=\'1\'/%3E%3C/filter%3E%3C/defs%3E%3Crect x=\'7.6\' y=\'3.8\' width=\'2.4\' height=\'16\' rx=\'1.2\' fill=\'rgba(0,0,0,.35)\' filter=\'url(%23b)\'/%3E%3Crect x=\'7\' y=\'3\' width=\'2\' height=\'16\' rx=\'1\' fill=\'%23' + hlCols.hword.slice(1) + '\' fill-opacity=\'.65\' stroke=\'white\' stroke-opacity=\'.6\' stroke-width=\'.6\'/%3E%3C/svg%3E") 8 11, default';
+    'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'22\' height=\'16\'%3E%3Cdefs%3E%3Cfilter id=\'b\' x=\'-20%25\' y=\'-100%25\' width=\'140%25\' height=\'300%25\'%3E%3CfeGaussianBlur stdDeviation=\'1\'/%3E%3C/filter%3E%3C/defs%3E%3Crect x=\'3.8\' y=\'7.6\' width=\'16\' height=\'2.4\' rx=\'1.2\' fill=\'rgba(0,0,0,.35)\' filter=\'url(%23b)\'/%3E%3Crect x=\'3\' y=\'7\' width=\'16\' height=\'2\' rx=\'1\' fill=\'%23' + hlCols.hword.slice(1) + '\' fill-opacity=\'.65\' stroke=\'white\' stroke-opacity=\'.6\' stroke-width=\'.6\'/%3E%3C/svg%3E") 11 8, default';
   let dotSheet = null;
   let dotOn = false;
   function setDotCursor(on) {

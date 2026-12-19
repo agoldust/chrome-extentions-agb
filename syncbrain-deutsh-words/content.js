@@ -233,6 +233,7 @@
     if (!rects.length) {
       const fb = { left: state.fx - 24, right: state.fx + 24, top: state.fy - 8, bottom: state.fy + 6 };
       state.first = state.last = state.all = fb;
+      state.lines = [];
       return;
     }
     const span = (a) => ({
@@ -246,6 +247,7 @@
     state.first = span(rects.filter((r) => Math.abs(r.top - first.top) < 4));
     state.last = span(rects.filter((r) => Math.abs(r.top - last.top) < 4));
     state.all = span(rects);
+    state.lines = groupLines(rects);
   }
 
   // A bracket under (or over) the selected word, with a wire from it to the card.
@@ -270,6 +272,9 @@
       ey = Math.max(top + 14, Math.min(y1 + 12, top + hgt - 14));
       ex = side === 'right' ? left : left + w;
       d = `M${L} ${y0} V${y1} H${R} V${y0} M${cx} ${y1} V${ey} H${ex}`;
+    }
+    if (state.lines && state.lines.length > 1) {
+      d += ' ' + bracketPath(state.lines, side === 'above' ? 0 : state.lines.length - 1);
     }
     els.path.setAttribute('d', d);
     els.dot.setAttribute('cx', ex);
@@ -690,6 +695,43 @@
     }
     else globalThis.CSS.highlights.delete(name);
   }
+  // One bracket per text line. Inner line ends get an arrow head instead of a tick, so a sentence that wraps
+  // onto the next line reads as one continuous bracket.
+  function groupLines(rects) {
+    const lines = [];
+    for (const r of rects) {
+      const ln = lines.find((l) => Math.abs(l.top - r.top) < 4);
+      if (ln) {
+        ln.left = Math.min(ln.left, r.left);
+        ln.right = Math.max(ln.right, r.right);
+        ln.bottom = Math.max(ln.bottom, r.bottom);
+      } else {
+        lines.push({ top: r.top, left: r.left, right: r.right, bottom: r.bottom });
+      }
+    }
+    return lines.sort((a, b) => a.top - b.top);
+  }
+  // opts.skip: index of a line that is drawn elsewhere (its own marks are added, not its bar)
+  function bracketPath(lines, skip) {
+    let d = '';
+    const n = lines.length;
+    lines.forEach((l, i) => {
+      const L = Math.max(0, l.left);
+      const R = Math.min(window.innerWidth, l.right);
+      const y0 = l.bottom + 1;
+      const y1 = y0 + 6;
+      if (i !== skip) {
+        d += `M${L} ${i === 0 ? y0 : y1}`;
+        if (i === 0) d += ` V${y1}`;
+        d += ` H${R}`;
+        if (i === n - 1) d += ` V${y0}`;
+      }
+      if (n > 1 && i < n - 1) d += ` M${R - 6} ${y1 - 4} L${R} ${y1} L${R - 6} ${y1 + 4}`; // continues below
+      if (n > 1 && i > 0) d += ` M${L} ${y1 - 4} L${L + 6} ${y1} L${L} ${y1 + 4}`; // continued from above
+    });
+    return d;
+  }
+
   // Small separate overlay: an amber bracket under the sentence that is highlighted (no card needed yet).
   let hb = null;
   function hoverBracket(range) {
@@ -710,12 +752,7 @@
     let rects = [];
     try { rects = Array.from(range.getClientRects()).filter((r) => r.width > 1 && r.height > 1); } catch {}
     if (!rects.length) { hb.svg.style.display = 'none'; return; }
-    const lastTop = rects[rects.length - 1].top;
-    const line = rects.filter((r) => Math.abs(r.top - lastTop) < 4);
-    const L = Math.max(0, Math.min(...line.map((r) => r.left)));
-    const R = Math.min(window.innerWidth, Math.max(...line.map((r) => r.right)));
-    const y0 = Math.max(...line.map((r) => r.bottom)) + 1;
-    hb.path.setAttribute('d', `M${L} ${y0} V${y0 + 6} H${R} V${y0}`);
+    hb.path.setAttribute('d', bracketPath(groupLines(rects), -1));
     hb.svg.style.display = 'block';
   }
   function clearHover() {

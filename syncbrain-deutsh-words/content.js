@@ -954,9 +954,21 @@
     if (!lineHost) return;
     const zone = (lineEl ? lineEl.offsetHeight : 40) + 24;
     const top = cardBottom != null && cardBottom > window.innerHeight - zone;
+    if (top === lineHost.classList.contains('top')) return;
+    // slide to the other edge instead of fading out and in (FLIP: jump there, then animate from the old position)
+    const visible = lineEl && lineEl.classList.contains('on');
+    const before = visible ? lineEl.getBoundingClientRect().top : 0;
     lineHost.classList.toggle('top', top);
     lineHost.style.setProperty('top', top ? '0' : 'auto');
     lineHost.style.setProperty('bottom', top ? 'auto' : '0');
+    if (!visible) return;
+    const delta = before - lineEl.getBoundingClientRect().top;
+    if (!delta) return;
+    lineHost.style.setProperty('transition', 'none');
+    lineHost.style.setProperty('transform', 'translateY(' + delta + 'px)');
+    void lineHost.offsetHeight;
+    lineHost.style.setProperty('transition', 'transform calc(var(--t, 250ms) * 1.4) ease');
+    lineHost.style.setProperty('transform', 'none');
   }
   function lineRefresh() {
     if (!lineEl) return;

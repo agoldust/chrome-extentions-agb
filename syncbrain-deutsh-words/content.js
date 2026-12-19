@@ -920,7 +920,8 @@
     const r = lineHost.attachShadow({ mode: 'closed' });
     const st = document.createElement('style');
     st.textContent = `:host(.top) .l { margin: 10px auto 0; }
-      .l { box-sizing: border-box; margin: 0 auto 10px; width: fit-content; max-width: min(900px, calc(100vw - 24px)); padding: 4px 6px; border-radius: 10px;
+      :host(.side) .l { max-width: 100%; }
+      .l { box-sizing: border-box; margin: 0 auto 10px; width: fit-content; max-width: calc(100% - 24px); padding: 4px 6px; border-radius: 10px;
       background: rgba(8,13,26,.97); color: #f8fafc; font: 15px/1.55 "Segoe UI", Tahoma, system-ui, sans-serif; box-shadow: 0 6px 22px rgba(0,0,0,.3);
       opacity: 0; transform: translateY(6px); transition: opacity var(--t, 250ms) ease, transform var(--t, 250ms) ease; }
       .l.on { opacity: 1; transform: none; }
@@ -988,7 +989,7 @@
       const r = lineRows[k];
       if (r && !r.row.hidden) textLen = Math.max(textLen, r.fa.textContent.length, r.en.textContent.length);
     }
-    const lw = Math.min(900, W - 24, Math.max(220, textLen * 8 + 60));
+    const lw = Math.min(W - 24, Math.max(220, textLen * 8 + 60));
     const lh = lineEl ? Math.max(lineEl.offsetHeight, 40) : 60;
     const box = { l: (W - lw) / 2 - 8, r: (W + lw) / 2 + 8, t: H - 10 - lh - 8, b: H };
     const hits = !!lineCard && lineCard.left < box.r && lineCard.right > box.l && lineCard.top < box.b && lineCard.bottom > box.t;
@@ -1006,6 +1007,7 @@
     const visible = lineEl && lineEl.classList.contains('on');
     const r0 = visible ? lineEl.getBoundingClientRect() : null;
     lineHost.classList.toggle('top', mode === 'top');
+    lineHost.classList.toggle('side', mode === 'left' || mode === 'right');
     // the selected / clicked row sits on the outer edge (bottom of the page, or top when the line is at the top);
     // the hovered sentence is shown on the inner side of it
     const atTop = mode === 'top';

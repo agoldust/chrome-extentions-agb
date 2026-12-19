@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.72
+Bottom/top translation line uses as much width as it can: no 900 px limit any more, it grows with the text up to the full page width (less 12 px each side), or up to the whole free space when it sits beside the card.
+
 ## 1.3.71
 Bottom line is easier to read: nearly opaque dark background, larger text (Persian 16.5 px semi-bold in white, English in bright sky blue), slightly stronger row tint.
 

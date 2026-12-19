@@ -791,6 +791,7 @@
     'slb-pin': [250, 204, 21, 0.4],
     'slb-active': [250, 204, 21, 0.7],
     'slb-word': [34, 197, 94, 0.45],
+    'slb-hword': [249, 115, 22, 0.5],
   };
   let hlStep = 0.134; // alpha per frame: the highlight fade lasts about half of the animation time
   const hlAlpha = {};
@@ -831,19 +832,19 @@
     if (busy) hlRaf = requestAnimationFrame(stepHL);
   }
   function hlOn(name) {
-    return name === 'slb-hover' ? sentHover : name === 'slb-pin' ? hlPin : name === 'slb-word' ? hlWord : hlActive;
+    return name === 'slb-hover' || name === 'slb-hword' ? sentHover : name === 'slb-pin' ? hlPin : name === 'slb-word' ? hlWord : hlActive;
   }
   function setHL(name, range) {
     if (!hasHL) return;
     if (range && !hlOn(name)) range = null;
     if (range) {
       const hl = new Highlight(range);
-      hl.priority = name === 'slb-word' ? 2 : name === 'slb-active' ? 1 : 0;
+      hl.priority = name === 'slb-hword' ? 3 : name === 'slb-word' ? 2 : name === 'slb-active' ? 1 : 0;
       const old = hlRange[name];
       const changed = !old || !hlAlpha[name] || !sameRange(old, range);
       hlRange[name] = range;
       globalThis.CSS.highlights.set(name, hl);
-      if (changed) hlAlpha[name] = 0; // a new sentence/word fades in
+      if (changed && name !== 'slb-hword') hlAlpha[name] = 0; // a new sentence/word fades in (the hovered word just follows the mouse)
       hlTarget[name] = 1;
     } else {
       hlTarget[name] = 0;
@@ -978,6 +979,8 @@
   function clearHover() {
     hov = null;
     setHL('slb-hover', null);
+    setHL('slb-hword', null);
+    setDotCursor(false);
     hideBracket('hov');
   }
   function clearActive() {
@@ -1085,24 +1088,49 @@
     return { range, text: clean };
   }
 
+  // While the mouse is over a sentence it turns into a dot, and the word under it is highlighted too.
+  const DOT_CURSOR = 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'14\' height=\'14\'%3E%3Ccircle cx=\'7\' cy=\'7\' r=\'4\' fill=\'%23f97316\' stroke=\'white\' stroke-width=\'1.5\'/%3E%3C/svg%3E") 7 7, default';
+  let dotSheet = null;
+  let dotOn = false;
+  function setDotCursor(on) {
+    if (on === dotOn) return;
+    try {
+      if (!dotSheet) {
+        dotSheet = new CSSStyleSheet();
+        dotSheet.replaceSync(`html, html * { cursor: ${DOT_CURSOR} !important; }`);
+      }
+      const rest = document.adoptedStyleSheets.filter((x) => x !== dotSheet);
+      document.adoptedStyleSheets = on ? [...rest, dotSheet] : rest;
+      dotOn = on;
+    } catch {}
+  }
+  function updateHoverWord() {
+    if (!hov || !lastMove) return;
+    const w = wordAt(lastMove.x, lastMove.y);
+    setHL('slb-hword', w ? w.range : null);
+    setDotCursor(true);
+  }
   function updateHover() {
     moveTimer = 0;
     if (!lastMove || !enabled || !sentHover || !hasHL) return;
-    if (hov && inRects(hov.range, lastMove.x, lastMove.y)) return;
-    const s = sentenceAt(lastMove.x, lastMove.y);
-    if (!s) {
-      clearHover();
-      return;
+    if (!(hov && inRects(hov.range, lastMove.x, lastMove.y))) {
+      const s = sentenceAt(lastMove.x, lastMove.y);
+      if (!s) {
+        clearHover();
+        return;
+      }
+      hov = s;
+      showHover();
     }
-    hov = s;
-    showHover();
+    updateHoverWord();
   }
 
   document.addEventListener(
     'mousemove',
     (e) => {
       if (!enabled || !sentHover || !hasHL) return;
-      if (e.buttons || (host && e.composedPath().includes(host))) return; // keep what is highlighted
+      if (host && e.composedPath().includes(host)) { setDotCursor(false); return; } // normal cursor over the card
+      if (e.buttons) return; // keep what is highlighted
 
       lastMove = { x: e.clientX, y: e.clientY };
       if (!moveTimer) moveTimer = setTimeout(updateHover, 70);
@@ -1200,6 +1228,27 @@
         setHL('slb-word', w.range);
         pinFor(x, y, w.range);
       }, 280);
+    },
+    true
+  );
+
+  // Middle-click on a word: read it aloud (no card).
+  document.addEventListener(
+    'mousedown',
+    (e) => {
+      if (!enabled || e.button !== 1 || (host && e.composedPath().includes(host))) return;
+      if (wordAt(e.clientX, e.clientY)) e.preventDefault(); // no auto-scroll cursor
+    },
+    true
+  );
+  document.addEventListener(
+    'auxclick',
+    (e) => {
+      if (!enabled || e.button !== 1 || (host && e.composedPath().includes(host))) return;
+      const w = wordAt(e.clientX, e.clientY);
+      if (!w) return;
+      e.preventDefault();
+      try { chrome.runtime.sendMessage({ type: 'speak', text: w.text, lang: 'auto', audio: '' }); } catch {}
     },
     true
   );

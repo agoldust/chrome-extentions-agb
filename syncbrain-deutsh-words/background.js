@@ -268,14 +268,19 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onConnect) {
   }
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (msg?.type !== 'speak' || typeof msg.text !== 'string') return;
-    const lang = msg.lang === 'de' ? 'de' : 'en';
-    const urls = [];
-    if (msg.audio && /^https:\/\//.test(msg.audio)) urls.push(msg.audio);
-    urls.push(
-      `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${lang}&q=${encodeURIComponent(msg.text.slice(0, 200))}`
-    );
-    ensureOffscreen()
-      .then(() => chrome.runtime.sendMessage({ target: 'offscreen', urls, text: msg.text, lang }))
+    // lang 'auto' (middle-click on a word): detect German / English first
+    const langP = msg.lang === 'auto'
+      ? (/[äöüßÄÖÜ]/.test(msg.text) ? Promise.resolve('de') : gtx(msg.text, 'auto', 'fa').then((r) => (r.src === 'de' ? 'de' : 'en')).catch(() => 'en'))
+      : Promise.resolve(msg.lang === 'de' ? 'de' : 'en');
+    langP
+      .then((lang) => {
+        const urls = [];
+        if (msg.audio && /^https:\/\//.test(msg.audio)) urls.push(msg.audio);
+        urls.push(
+          `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${lang}&q=${encodeURIComponent(msg.text.slice(0, 200))}`
+        );
+        return ensureOffscreen().then(() => chrome.runtime.sendMessage({ target: 'offscreen', urls, text: msg.text, lang }));
+      })
       .then((r) => sendResponse(r))
       .catch((e) => sendResponse({ ok: false, error: String((e && e.message) || e) }));
     return true;

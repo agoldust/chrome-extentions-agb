@@ -10,6 +10,7 @@
   let enabled = true;
   let sentHover = true;
   let showFa = true;
+  let autoTr = true;
   let showEn = true;
   let host = null;
   let root = null;
@@ -25,11 +26,12 @@
   const state = { trLines: {}, range: null, fx: 0, fy: 0, first: null, last: null, all: null, audio: '', text: '', lang: '', resLang: '', x: 0, my: 0, rows: [], antRows: [] };
 
   try {
-    chrome.storage.local.get(['enabled', 'sentHover', 'showFa', 'showEn']).then((r) => {
+    chrome.storage.local.get(['enabled', 'sentHover', 'showFa', 'showEn', 'autoTr']).then((r) => {
       enabled = r.enabled !== false;
       sentHover = r.sentHover !== false;
       showFa = r.showFa !== false;
       showEn = r.showEn !== false;
+      autoTr = r.autoTr !== false;
       applyShow();
     });
     chrome.storage.onChanged.addListener((c) => {
@@ -40,6 +42,7 @@
           clearHover();
         }
       }
+      if (c.autoTr) autoTr = c.autoTr.newValue !== false;
       if (c.showFa) { showFa = c.showFa.newValue !== false; applyShow(); }
       if (c.showEn) { showEn = c.showEn.newValue !== false; applyShow(); }
       if (c.sentHover) {
@@ -637,6 +640,7 @@
         state.range = sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
         state.fx = x;
         state.fy = y;
+        state.auto = false;
         lookup(text, '');
       }, 20);
     },
@@ -815,6 +819,10 @@
   function updateHover() {
     moveTimer = 0;
     if (!lastMove || !enabled || !sentHover || !hasHL) return;
+    if (panel && panel.style.display === 'block') {
+      clearHover();
+      return;
+    }
     if (window.getSelection().toString()) {
       clearHover();
       return;
@@ -864,6 +872,91 @@
       state.fx = e.clientX;
       state.fy = e.clientY;
       lookup(s.text, '');
+    },
+    true
+  );
+
+  // ---- Auto-translate: rest the mouse on a word and the card opens by itself ----
+  const SKIP_AUTO = 'input,textarea,select,button,[contenteditable],script,style,noscript,pre,code,svg';
+  const WORDCH = /[\p{L}\p{M}'\u2019-]/u;
+  let autoTimer = 0;
+  let closeTimer = 0;
+  let autoMove = null;
+
+  function wordAt(x, y) {
+    const caret = caretAt(x, y);
+    if (!caret || !caret.node || caret.node.nodeType !== 3) return null;
+    const node = caret.node;
+    const parent = node.parentElement;
+    if (!parent || parent.closest(SKIP_AUTO) || (host && host.contains(parent))) return null;
+    const t = node.nodeValue;
+    let s = Math.min(caret.offset, t.length);
+    let e = s;
+    while (s > 0 && WORDCH.test(t[s - 1])) s--;
+    while (e < t.length && WORDCH.test(t[e])) e++;
+    let w = t.slice(s, e);
+    const lead = w.length - w.replace(/^['\u2019-]+/, '').length;
+    w = w.replace(/^['\u2019-]+|['\u2019-]+$/g, '');
+    if (w.length < 2 || w.length > 40 || !LATIN.test(w)) return null;
+    s += lead;
+    e = s + w.length;
+    const range = document.createRange();
+    range.setStart(node, s);
+    range.setEnd(node, e);
+    if (!inRects(range, x, y)) return null;
+    return { range, text: w };
+  }
+
+  function autoCheck() {
+    autoTimer = 0;
+    if (!autoMove || !enabled || !autoTr) return;
+    if (window.getSelection().toString()) return;
+    const w = wordAt(autoMove.x, autoMove.y);
+    if (!w) return;
+    if (panel && panel.style.display === 'block' && state.text === w.text) return;
+    clearHover();
+    state.range = w.range;
+    state.fx = autoMove.x;
+    state.fy = autoMove.y;
+    state.auto = true;
+    lookup(w.text, '');
+  }
+
+  document.addEventListener(
+    'mousemove',
+    (e) => {
+      if (!enabled || !autoTr) return;
+      const inCard = host && e.composedPath().includes(host);
+      if (inCard) {
+        clearTimeout(closeTimer);
+        closeTimer = 0;
+        clearTimeout(autoTimer);
+        autoTimer = 0;
+        return;
+      }
+      if (e.buttons) {
+        clearTimeout(autoTimer);
+        autoTimer = 0;
+        return;
+      }
+      autoMove = { x: e.clientX, y: e.clientY };
+      // an auto-opened card goes away shortly after the mouse leaves both the word and the card
+      if (state.auto && panel && panel.style.display === 'block') {
+        if (state.range && inRects(state.range, e.clientX, e.clientY)) {
+          clearTimeout(closeTimer);
+          closeTimer = 0;
+        } else if (!closeTimer) {
+          closeTimer = setTimeout(() => {
+            closeTimer = 0;
+            if (state.auto) {
+              closePanel();
+              state.text = '';
+            }
+          }, 700);
+        }
+      }
+      clearTimeout(autoTimer);
+      autoTimer = setTimeout(autoCheck, 350);
     },
     true
   );

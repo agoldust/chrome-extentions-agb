@@ -630,6 +630,7 @@
     'mouseup',
     (e) => {
       if (!enabled || (host && e.composedPath().includes(host))) return;
+      if (e.detail === 2) return; // double-click is handled as a whole-sentence lookup
       const x = e.clientX;
       const y = e.clientY;
       setTimeout(() => {
@@ -660,7 +661,7 @@
   );
 
 
-  // ---- Sentence under the mouse: light-blue highlight; middle-click shows the whole sentence's meaning ----
+  // ---- Sentence under the mouse: yellow highlight + bracket; double-click shows the whole sentence's meaning ----
   // Uses the CSS Custom Highlight API, so the page DOM and the user's own text selection are never touched.
   const hasHL = !!(globalThis.CSS && globalThis.CSS.highlights) && typeof Highlight !== 'undefined';
   let hov = null;
@@ -863,40 +864,40 @@
   window.addEventListener('scroll', () => { if (hov) clearHover(); }, true);
   document.addEventListener('mousedown', (e) => {
     if (e.button === 0) clearHover();
-    // stop the Windows middle-click auto-scroll when it is used on a highlighted sentence
-    if (e.button === 1 && hov && enabled && sentHover) e.preventDefault();
   }, true);
 
+  // Double-click: the whole sentence under the mouse is translated (instead of just the double-clicked word).
   document.addEventListener(
-    'auxclick',
+    'dblclick',
     (e) => {
-      if (e.button !== 1 || !hov || !enabled || !sentHover) return;
+      if (!enabled || e.button !== 0) return;
       if (host && e.composedPath().includes(host)) return;
-      e.preventDefault();
-      const s = hov;
+      clearTimeout(clickTimer);
+      const s = sentenceAt(e.clientX, e.clientY);
+      if (!s) return;
+      try { window.getSelection().removeAllRanges(); } catch {}
       clearHover();
+      setHL('slb-word', null);
       setHL('slb-active', s.range);
       state.range = s.range.cloneRange();
       state.fx = e.clientX;
       state.fy = e.clientY;
+      state.auto = false;
       lookup(s.text, '');
     },
     true
   );
 
-  // ---- Auto-translate: rest the mouse on a word and the card opens by itself ----
-  const SKIP_AUTO = 'input,textarea,select,button,[contenteditable],script,style,noscript,pre,code,svg';
+  // ---- Click a word: it is translated and the card opens (no need to select it first) ----
+  const SKIP_CLICK = 'a[href],input,textarea,select,button,[contenteditable],script,style,noscript,pre,code,svg';
   const WORDCH = /[\p{L}\p{M}'\u2019-]/u;
-  let autoTimer = 0;
-  let closeTimer = 0;
-  let autoMove = null;
 
   function wordAt(x, y) {
     const caret = caretAt(x, y);
     if (!caret || !caret.node || caret.node.nodeType !== 3) return null;
     const node = caret.node;
     const parent = node.parentElement;
-    if (!parent || parent.closest(SKIP_AUTO) || (host && host.contains(parent))) return null;
+    if (!parent || parent.closest(SKIP_CLICK) || (host && host.contains(parent))) return null;
     const t = node.nodeValue;
     let s = Math.min(caret.offset, t.length);
     let e = s;
@@ -915,56 +916,29 @@
     return { range, text: w };
   }
 
-  function autoCheck() {
-    autoTimer = 0;
-    if (!autoMove || !enabled || !autoTr) return;
-    if (window.getSelection().toString()) return;
-    const w = wordAt(autoMove.x, autoMove.y);
-    if (!w) return;
-    if (panel && panel.style.display === 'block' && state.text === w.text) return;
-    state.range = w.range;
-    state.fx = autoMove.x;
-    state.fy = autoMove.y;
-    state.auto = true;
-    lookup(w.text, '');
-    setHL('slb-word', w.range);
-  }
-
+  let clickTimer = 0;
   document.addEventListener(
-    'mousemove',
+    'click',
     (e) => {
-      if (!enabled || !autoTr) return;
-      const inCard = host && e.composedPath().includes(host);
-      if (inCard) {
-        clearTimeout(closeTimer);
-        closeTimer = 0;
-        clearTimeout(autoTimer);
-        autoTimer = 0;
-        return;
-      }
-      if (e.buttons) {
-        clearTimeout(autoTimer);
-        autoTimer = 0;
-        return;
-      }
-      autoMove = { x: e.clientX, y: e.clientY };
-      // an auto-opened card goes away shortly after the mouse leaves both the word and the card
-      if (state.auto && panel && panel.style.display === 'block') {
-        if (state.range && inRects(state.range, e.clientX, e.clientY)) {
-          clearTimeout(closeTimer);
-          closeTimer = 0;
-        } else if (!closeTimer) {
-          closeTimer = setTimeout(() => {
-            closeTimer = 0;
-            if (state.auto) {
-              closePanel();
-              state.text = '';
-            }
-          }, 700);
-        }
-      }
-      clearTimeout(autoTimer);
-      autoTimer = setTimeout(autoCheck, 350);
+      if (e.detail > 1) clearTimeout(clickTimer);
+      if (!enabled || !autoTr || e.button !== 0 || e.detail > 1) return;
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      if (host && e.composedPath().includes(host)) return;
+      const x = e.clientX;
+      const y = e.clientY;
+      // wait a moment: a drag or double click makes a selection, which the selection handler translates
+      clearTimeout(clickTimer);
+      clickTimer = setTimeout(() => {
+        if (window.getSelection().toString().trim()) return;
+        const w = wordAt(x, y);
+        if (!w) return;
+        state.range = w.range;
+        state.fx = x;
+        state.fy = y;
+        state.auto = true;
+        lookup(w.text, '');
+        setHL('slb-word', w.range);
+      }, 280);
     },
     true
   );

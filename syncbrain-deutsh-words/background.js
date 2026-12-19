@@ -195,9 +195,15 @@ async function run(raw, forcedLang, post, light = false) {
 
   if (!single || (lang !== 'en' && lang !== 'de')) {
     post({ k: 'head', word: text, lang, phrase: true, fa: first });
-    if (lang === 'de') {
-      try { post({ k: 'en', en: await gtx(text, 'de', 'en') }); } catch {}
-    }
+    // Sentence or phrase: also translate into English and German (whichever it is not already in).
+    const targets = ['en', 'de'].filter((t) => t !== lang);
+    await Promise.allSettled(
+      targets.map((t) =>
+        gtx(text, lang || 'auto', t)
+          .then((r) => post({ k: 'tr', code: t, text: r.main }))
+          .catch(() => post({ k: 'tr', code: t, text: '' }))
+      )
+    );
     post({ k: 'done' });
     return;
   }

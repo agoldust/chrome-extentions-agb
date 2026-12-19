@@ -4,8 +4,8 @@
   if (window.__slbLoaded) return;
   window.__slbLoaded = true;
 
-  const MAX_LEN = 60;
-  const MAX_WORDS = 4;
+  const MAX_LEN = 200;
+  const MAX_WORDS = 40;
   const LATIN = /[A-Za-zÄÖÜäöüß]/;
   let enabled = true;
   let host = null;
@@ -14,7 +14,7 @@
   let port = null;
   const els = {};
   const detailPorts = new Set();
-  const state = { range: null, fx: 0, fy: 0, first: null, last: null, all: null, audio: '', text: '', lang: '', resLang: '', x: 0, my: 0, rows: [], antRows: [] };
+  const state = { trLines: {}, range: null, fx: 0, fy: 0, first: null, last: null, all: null, audio: '', text: '', lang: '', resLang: '', x: 0, my: 0, rows: [], antRows: [] };
 
   try {
     chrome.storage.local.get('enabled').then((r) => { enabled = r.enabled !== false; });
@@ -39,7 +39,8 @@
     }
     @keyframes pop { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
     .bar { display: flex; align-items: center; gap: 8px; }
-    .word { font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
+    .word.long { font-size: 14px; font-weight: 600; line-height: 1.35; }
+    .word { min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
     .phon { color: #6b7280; }
     .chips { margin-left: auto; display: flex; gap: 2px; background: #f3f4f6; border-radius: 7px; padding: 2px; }
     .chip { border: none; background: none; padding: 2px 8px; border-radius: 5px; font: 600 11px/1.5 inherit;
@@ -154,6 +155,7 @@
     els.fa = h('div', 'fa');
     els.faAlts = h('div', 'faalts');
     els.en = h('div', 'enline');
+    els.tr = h('div', 'trs');
     els.defs = h('div', 'defs');
     els.synh = h('div', 'synh');
     els.syns = h('div', 'syns');
@@ -168,7 +170,7 @@
     bi.addEventListener('error', () => bi.remove());
     brand.append(bi, document.createTextNode('SyncBrain Words'));
     els.brand = brand;
-    panel.append(bar, els.fa, els.faAlts, els.en, els.defs, els.synh, els.syns, els.anth, els.ants, els.ai, els.foot, els.brand);
+    panel.append(bar, els.fa, els.faAlts, els.en, els.tr, els.defs, els.synh, els.syns, els.anth, els.ants, els.ai, els.foot, els.brand);
     const NS = 'http://www.w3.org/2000/svg';
     els.svg = document.createElementNS(NS, 'svg');
     els.svg.setAttribute('class', 'wire');
@@ -315,10 +317,11 @@
   function resetPanel(text) {
     dropDetails();
     els.word.textContent = text;
+    els.word.classList.toggle('long', text.length > 30);
     els.phon.textContent = '';
     els.fa.textContent = '\u00a0';
     els.fa.className = 'fa sk';
-    for (const k of ['faAlts', 'en', 'defs', 'synh', 'syns', 'anth', 'ants', 'ai', 'foot']) els[k].textContent = '';
+    for (const k of ['faAlts', 'en', 'tr', 'defs', 'synh', 'syns', 'anth', 'ants', 'ai', 'foot']) els[k].textContent = '';
     for (const c of els.chips.children) c.classList.remove('on');
     state.rows = [];
     state.antRows = [];
@@ -473,12 +476,23 @@
       case 'head':
         state.resLang = m.lang;
         els.word.textContent = m.word;
+        els.word.classList.toggle('long', m.word.length > 30);
         for (const c of els.chips.children) c.classList.toggle('on', c.dataset.l === m.lang);
         fillFa(m.fa);
+        els.tr.textContent = '';
+        state.trLines = {};
+        if (m.phrase) {
+          for (const code of ['en', 'de']) {
+            if (code === m.lang) continue;
+            const line = h('div', 'enline sk', '\u00a0');
+            state.trLines[code] = line;
+            els.tr.append(line);
+          }
+        }
         if (m.phrase) {
           els.foot.textContent =
             m.lang === 'en' || m.lang === 'de'
-              ? 'Phrase: translation only (synonyms work for a single word).'
+              ? 'Phrase: translations only (synonyms work for a single word).'
               : 'Only English and German words get synonyms.';
         } else {
           els.foot.textContent =
@@ -488,6 +502,14 @@
       case 'en': {
         els.en.textContent = '';
         els.en.append(h('b', null, 'EN'), document.createTextNode([m.en.main, ...m.en.alts].filter(Boolean).join(', ')));
+        break;
+      }
+      case 'tr': {
+        const line = state.trLines && state.trLines[m.code];
+        if (!line) break;
+        line.className = 'enline';
+        line.textContent = '';
+        line.append(h('b', null, m.code.toUpperCase()), document.createTextNode(m.text || '—'));
         break;
       }
       case 'defs':

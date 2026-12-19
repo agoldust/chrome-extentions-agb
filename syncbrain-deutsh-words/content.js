@@ -71,9 +71,11 @@
       background: #fff; color: #111827; border: 1px solid #e5e7eb; border-radius: 12px;
       box-shadow: 0 12px 34px rgba(15,23,42,.28);
       font: 13px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
-      direction: ltr; text-align: left; animation: pop .25s ease-out; transition: opacity .25s ease;
+      direction: ltr; text-align: left; animation: pop .25s ease-out; transition: opacity .25s ease, height .25s ease, width .25s ease;
     }
     .panel::-webkit-scrollbar { display: none; }
+    .panel > * { transition: opacity .13s ease; }
+    .panel.swapout > * { opacity: 0; }
     .panel.out { opacity: 0; pointer-events: none; }
     @keyframes pop { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
     .bar { display: flex; align-items: center; gap: 8px; }
@@ -108,7 +110,7 @@
       font-family: Vazirmatn, "Segoe UI", Tahoma, sans-serif; }
     .ren { color: #374151; }
     .panel.wide { width: max-content; min-width: 470px; max-width: min(1400px, calc(100vw - 16px)); }
-    .panel.glide { transition: left .28s ease, top .28s ease; }
+    .panel.glide { transition: opacity .25s ease, height .25s ease, width .25s ease, left .28s ease, top .28s ease; }
     .wire.glide path { transition: d .28s ease, stroke .3s ease; }
     .wire.glide circle { transition: cx .28s ease, cy .28s ease, fill .3s ease; }
     .panel.wide .word { overflow-wrap: break-word; }
@@ -345,13 +347,33 @@
   function fit() {
     if (!panel || panel.style.display === 'none') return;
     computeSel();
+    // measure the natural size, then animate from the size the card has now to the new one
+    const prevH = panel.offsetHeight;
+    const prevW = panel.offsetWidth;
+    const hadSize = panel.dataset.sized === '1';
+    const keepTr = panel.style.transition;
+    panel.style.transition = 'none';
     panel.style.width = '';
+    panel.style.height = '';
     panel.style.maxHeight = 'none';
     const hn = panel.offsetHeight;
     const w = panel.offsetWidth;
     const p = computePlacement(state, window.innerWidth, window.innerHeight, hn, w);
-    if (p.width !== w) panel.style.width = p.width + 'px';
+    const th = Math.min(hn, p.maxH);
     panel.style.maxHeight = p.maxH + 'px';
+    if (hadSize && prevH > 0) {
+      panel.style.width = prevW + 'px';
+      panel.style.height = prevH + 'px';
+      void panel.offsetHeight; // commit the starting size
+      panel.style.transition = keepTr;
+      panel.style.width = p.width + 'px';
+      panel.style.height = th + 'px';
+    } else {
+      panel.style.transition = keepTr;
+      panel.style.width = p.width + 'px';
+      panel.style.height = th + 'px';
+    }
+    panel.dataset.sized = '1';
     panel.style.left = p.left + 'px';
     panel.style.top = p.top + 'px';
     drawLink(p.side, p.left, p.width, p.top, Math.min(hn, p.maxH));
@@ -365,17 +387,19 @@
   }
 
   let outT = 0;
+  let swapT = 0;
   function closePanel() {
     dropDetails();
     try { if (port) port.disconnect(); } catch {}
     port = null;
+    clearTimeout(swapT);
     // quick fade-out (about 1/4 s), then really hide
     if (panel && panel.style.display === 'block') {
       panel.classList.add('out');
       if (els.svg) { els.svg.style.transition = 'opacity .25s ease'; els.svg.style.opacity = '0'; }
       clearTimeout(outT);
       outT = setTimeout(() => {
-        if (panel) { panel.style.display = 'none'; panel.classList.remove('out'); }
+        if (panel) { panel.style.display = 'none'; panel.classList.remove('out'); panel.classList.remove('swapout'); panel.dataset.sized = ''; panel.style.height = ''; panel.style.width = ''; }
         if (els.svg) { els.svg.style.display = 'none'; els.svg.style.opacity = ''; els.svg.style.transition = ''; }
       }, 260);
     }
@@ -423,24 +447,38 @@
     }
     state.text = text;
     state.lang = lang || '';
-    resetPanel(text);
     try { if (port) port.disconnect(); } catch {}
-    try {
-      port = chrome.runtime.connect({ name: 'lookup' });
-    } catch {
-      port = null;
-      els.fa.className = 'fa';
-      els.fa.textContent = '';
-      els.syns.append(h('div', 'err', 'اکستنشن آپدیت شده؛ صفحه را رفرش کن.'));
+    port = null;
+    clearTimeout(swapT);
+    const go = () => {
+      resetPanel(text);
+      try {
+        port = chrome.runtime.connect({ name: 'lookup' });
+      } catch {
+        port = null;
+        els.fa.className = 'fa';
+        els.fa.textContent = '';
+        els.syns.append(h('div', 'err', 'اکستنشن آپدیت شده؛ صفحه را رفرش کن.'));
+        panel.style.display = 'block';
+        fit();
+        panel.classList.remove('swapout');
+        return;
+      }
+      const mine = port;
+      port.onMessage.addListener((m) => { if (port === mine) apply(m); });
+      port.postMessage({ text, lang: state.lang });
       panel.style.display = 'block';
       fit();
-      return;
+      panel.classList.remove('swapout'); // new content fades in while the card morphs to its size
+    };
+    if (wasOpen) {
+      // fade the old content out first (size stays), then swap the content and animate to the new size
+      panel.classList.add('swapout');
+      swapT = setTimeout(go, 140);
+    } else {
+      panel.classList.remove('swapout');
+      go();
     }
-    const mine = port;
-    port.onMessage.addListener((m) => { if (port === mine) apply(m); });
-    port.postMessage({ text, lang: state.lang });
-    panel.style.display = 'block';
-    fit();
   }
 
   function fillFa(m) {

@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.69
+Fix: the bottom line did not change place any more. Every resize of the card restarted its waiting timer, so a card that keeps resizing blocked the decision forever. Now the timer is not restarted: it checks every 300 ms whether the card has settled (same place and size, data loaded) and decides at the latest after about 4 s.
+
 ## 1.3.68
 Settings page uses the full window width: the cards flow into several columns (about 440 px each, up to 1500 px wide) instead of one narrow column; a narrow window still shows one column.
 

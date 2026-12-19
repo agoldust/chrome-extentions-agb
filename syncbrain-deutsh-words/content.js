@@ -952,19 +952,27 @@
   // the line moves to the top of the page. It slides there (FLIP) and goes back to the bottom when the card is gone.
   let lineOrderTop = null;
   let lineCard = null; // { bottom, left, right } of the card, or null
-  // The decision (which side, bottom or top) is made half a second after the card last moved, with the card's latest place.
+  // The line chooses its place only when the card has settled: its position and size are the same as 300 ms ago and the data
+  // has loaded (checked on a timer that is NOT restarted by every resize, so a card that keeps resizing cannot block it forever;
+  // after about 4 s the decision is made anyway).
   let lineAvoidT = 0;
+  let lineAvoidKey = '';
+  let lineAvoidTries = 0;
+  const lineCardKey = () => (lineCard ? [lineCard.bottom, lineCard.left, lineCard.right].map(Math.round).join() : '');
   function lineAvoid(bottom, left, right) {
     lineCard = bottom == null ? null : { bottom, left, right };
-    clearTimeout(lineAvoidT);
+    if (lineAvoidT) return;
+    lineAvoidKey = lineCardKey();
     lineAvoidTries = 0;
     lineAvoidT = setTimeout(lineAvoidWait, Math.max(500, animMs + 100));
   }
-  // first the card must have its final size (data loaded, size animation over); only then the line picks its place
-  let lineAvoidTries = 0;
   function lineAvoidWait() {
-    if (lineCard && els.ld && els.ld.classList.contains('on') && ++lineAvoidTries < 20) {
-      lineAvoidT = setTimeout(lineAvoidWait, 150);
+    lineAvoidT = 0;
+    const key = lineCardKey();
+    const loading = !!(lineCard && els.ld && els.ld.classList.contains('on'));
+    if ((key !== lineAvoidKey || loading) && ++lineAvoidTries < 14) {
+      lineAvoidKey = key;
+      lineAvoidT = setTimeout(lineAvoidWait, 300);
       return;
     }
     lineAvoidNow();

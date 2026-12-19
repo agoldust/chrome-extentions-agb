@@ -371,24 +371,30 @@
     const hn = panel.offsetHeight;
     const w = panel.offsetWidth;
     const p = computePlacement(state, window.innerWidth, window.innerHeight, hn, w);
-    const th = Math.min(hn, p.maxH);
+    let th = Math.min(hn, p.maxH);
+    let tw = p.width;
+    // while the next word is loading the card keeps its size; when the data is in it morphs to the new size
+    if (hold) {
+      th = Math.min(Math.max(th, hold.h), p.maxH);
+      tw = Math.min(Math.max(tw, hold.w), window.innerWidth - 16);
+    }
     panel.style.maxHeight = p.maxH + 'px';
     if (hadSize && prevH > 0) {
       panel.style.width = prevW + 'px';
       panel.style.height = prevH + 'px';
       void panel.offsetHeight; // commit the starting size
       panel.style.transition = keepTr;
-      panel.style.width = p.width + 'px';
+      panel.style.width = tw + 'px';
       panel.style.height = th + 'px';
     } else {
       panel.style.transition = keepTr;
-      panel.style.width = p.width + 'px';
+      panel.style.width = tw + 'px';
       panel.style.height = th + 'px';
     }
     panel.dataset.sized = '1';
     panel.style.left = p.left + 'px';
     panel.style.top = p.top + 'px';
-    drawLink(p.side, p.left, p.width, p.top, Math.min(hn, p.maxH));
+    drawLink(p.side, p.left, tw, p.top, th);
   }
 
   function dropDetails() {
@@ -398,6 +404,12 @@
     detailPorts.clear();
   }
 
+  let hold = null;
+  let holdT = 0;
+  function releaseHold() {
+    clearTimeout(holdT);
+    hold = null;
+  }
   let outT = 0;
   let swapT = 0;
   function closePanel() {
@@ -405,6 +417,7 @@
     try { if (port) port.disconnect(); } catch {}
     port = null;
     clearTimeout(swapT);
+    releaseHold();
     // quick fade-out (about 1/4 s), then really hide
     if (panel && panel.style.display === 'block') {
       panel.classList.add('out');
@@ -456,6 +469,13 @@
         panel.classList.remove('glide');
         els.svg.classList.remove('glide');
       }, animMs * 2 + 20);
+    }
+    if (wasOpen) {
+      if (!hold) hold = { h: panel.offsetHeight, w: panel.offsetWidth };
+      clearTimeout(holdT);
+      holdT = setTimeout(() => { hold = null; fit(); }, 8000); // safety: never hold the size forever
+    } else {
+      releaseHold();
     }
     state.text = text;
     state.lang = lang || '';
@@ -716,6 +736,7 @@
         els.ai.append(h('div', 'aierr', 'Grok: ' + m.message));
         break;
       case 'done':
+        releaseHold();
         for (const r of [...state.rows, ...state.antRows]) {
           r.fa.classList.remove('sk');
           r.en.classList.remove('sk');
@@ -723,6 +744,7 @@
         els.fa.classList.remove('sk');
         break;
       case 'err':
+        releaseHold();
         els.fa.className = 'fa';
         els.fa.textContent = '';
         els.syns.append(h('div', 'err', 'دریافت اطلاعات ممکن نشد. اینترنت را چک کن و دوباره امتحان کن.'));

@@ -67,12 +67,13 @@
     * { box-sizing: border-box; }
     .panel {
       position: fixed; display: none; width: 470px; max-width: calc(100vw - 16px);
-      max-height: 70vh; overflow: auto; padding: 12px 14px 10px;
+      max-height: 85vh; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; padding: 12px 14px 10px;
       background: #fff; color: #111827; border: 1px solid #e5e7eb; border-radius: 12px;
       box-shadow: 0 12px 34px rgba(15,23,42,.28);
       font: 13px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
       direction: ltr; text-align: left; animation: pop .08s ease-out;
     }
+    .panel::-webkit-scrollbar { display: none; }
     @keyframes pop { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
     .bar { display: flex; align-items: center; gap: 8px; }
     .word.long { font-size: 14px; font-weight: 600; line-height: 1.35; }

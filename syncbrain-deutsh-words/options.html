@@ -1,74 +1,68 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-bs-theme="dark">
 <head>
 <meta charset="utf-8">
+<meta name="color-scheme" content="dark">
 <title>SyncBrain Words - Settings</title>
+<link rel="stylesheet" href="bootstrap.min.css">
 <style>
-  body { font: 14px/1.5 "Segoe UI", system-ui, sans-serif; max-width: 640px; margin: 32px auto; padding: 0 16px; color: #111827; }
-  h1 { font-size: 20px; display: flex; align-items: center; gap: 10px; } h1 img { width: 32px; height: 32px; border-radius: 8px; } h2 { font-size: 15px; margin: 26px 0 4px; }
-  label.c { display: block; margin-top: 8px; }
-  label.t { display: block; margin-top: 10px; font-weight: 600; font-size: 13px; }
-  input[type=text], input[type=password], select { width: 100%; padding: 7px 10px; border: 1px solid #d1d5db; border-radius: 8px; font: inherit; background: #fff; }
-  button { padding: 7px 13px; border: none; border-radius: 8px; background: #4f46e5; color: #fff; font: inherit; cursor: pointer; }
-  button.sec { background: #e5e7eb; color: #111827; }
-  button.danger { background: #fee2e2; color: #991b1b; }
-  .hint { color: #6b7280; font-size: 12px; margin-top: 3px; }
-  .prov { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin-top: 8px; border: 1px solid #e5e7eb; border-radius: 10px; }
-  .prov .info { flex: 1; min-width: 0; }
-  .prov .meta { color: #6b7280; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #form { display: none; margin-top: 12px; padding: 12px; border: 1px solid #c7d2fe; border-radius: 10px; background: #f8faff; }
-  .sw { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; color: #374151; }
-  .sw input { width: 44px; height: 28px; padding: 0; border: 1px solid #d1d5db; border-radius: 6px; background: none; cursor: pointer; }
-  .row2 { margin-top: 8px; display: flex; gap: 14px; align-items: center; }
-  .row { margin-top: 12px; display: flex; gap: 8px; }
-  #msg { margin-top: 14px; min-height: 1.4em; }
+  body { background: #0b1220; max-width: 700px; margin: 0 auto; padding: 28px 16px 70px; }
+  h1 img { width: 34px; height: 34px; border-radius: 8px; }
+  .card { background: #111a2e; border-color: #1f2a44; }
+  .card-header { background: #16213a; border-color: #1f2a44; }
+  .sw { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #cbd5e1; }
+  .sw input { width: 46px; height: 30px; padding: 0; border: 1px solid #334155; border-radius: 6px; background: none; cursor: pointer; }
+  #hlPickers { display: flex; flex-wrap: wrap; gap: 14px; }
+  #msg { position: fixed; right: 18px; bottom: 16px; min-height: 0; padding: 0; font-weight: 600; }
+  #msg:empty { display: none; }
+  .nav-tabs-lite a { color: #94a3b8; text-decoration: none; font-size: 13px; margin-right: 14px; }
+  .nav-tabs-lite a:hover { color: #e2e8f0; }
 </style>
 </head>
 <body>
-  <h1><img src="icons/icon48.png" alt="">SyncBrain Words · Settings</h1>
+  <h1 class="h4 d-flex align-items-center gap-2 mb-1"><img src="icons/icon48.png" alt="">SyncBrain Words <span class="text-secondary fs-6 fw-normal">Settings</span></h1>
+  <nav class="nav-tabs-lite mb-3"><a href="#g-lang">Languages</a><a href="#g-show">What to show</a><a href="#g-hl">Highlights</a><a href="#g-col">Colours</a><a href="#g-anim">Animation</a><a href="#g-about">About</a></nav>
 
-  <h2>Languages</h2>
-  <label class="c"><input type="checkbox" id="langEn"> English words</label>
-  <label class="c"><input type="checkbox" id="langDe"> German words (Deutsch)</label>
-
-  <h2>What to show</h2>
-  <label class="c"><input type="checkbox" id="showSyn"> Synonyms (مترادف)</label>
-  <label class="c"><input type="checkbox" id="showAnt"> Antonyms (متضاد)</label>
-  <label class="c"><input type="checkbox" id="autoTr"> Click a word to translate it (no need to select it first)</label>
-  <label class="c"><input type="checkbox" id="showFa"> Persian meanings (فارسی)</label>
-  <label class="c"><input type="checkbox" id="showEn"> English meanings</label>
-  <h2>Highlights</h2>
-  <label class="c"><input type="checkbox" id="sentHover"> Sentence under the mouse (orange, with a bracket under it)</label>
-  <label class="c"><input type="checkbox" id="lineTr"> Translation line at the bottom of the page for the sentence under the mouse (uses the Persian / English switches above)</label>
-  <label class="c"><input type="checkbox" id="hlPin"> Sentence of the word you clicked or selected (yellow)</label>
-  <label class="c"><input type="checkbox" id="hlWord"> The word you clicked (green)</label>
-  <label class="c"><input type="checkbox" id="hlActive"> Sentence while its meaning is shown (strong yellow, after a double-click)</label>
-  <div class="hint">Double-click a word to see the meaning of its whole sentence. This works even when every highlight is off.</div>
-  <h2>Highlight colours</h2>
-  <div class="row2">
-    <label>Theme: <select id="hlTheme"></select></label>
-  </div>
-  <div class="row2" id="hlPickers"></div>
-  <div class="row2"><label>Strength: <input type="range" id="hlA" min="30" max="160" step="5" value="100" style="vertical-align:middle"> <span id="hlAval">100%</span></label></div>
-  <div class="hint">Pick a theme or change any colour yourself (the theme then becomes "Custom"). \"Auto\" themes switch between a light-page and a dark-page palette by themselves. Brackets use the same colours.</div>
-
-  <h2>Animation speed</h2>
-  <div class="row2">
-    <select id="animMode">
-      <option value="fast">Fast (120 ms)</option>
-      <option value="normal">Normal (250 ms)</option>
-      <option value="custom">Custom</option>
-    </select>
-    <label id="animMsWrap">Milliseconds: <input type="number" id="animMs" min="0" max="2000" step="10" value="250" style="width:90px"></label>
-  </div>
-  <div class="hint">Speed of the card's fade, size change and glide, and of the highlight fades. 0 turns the animations off.</div>
-  <div class="hint">English antonyms come from Datamuse, German antonyms from German Wiktionary. Neither needs a key.</div>
-
-  <h2>About &amp; sources</h2>
-  <div class="hint">SyncBrain Words uses: Datamuse (English synonyms and antonyms), Free Dictionary API (English definitions and recordings),
-  OpenThesaurus (German synonyms), German Wiktionary (German antonyms), Google Translate (Persian / English / German translations and voice).
-  Hover the logo line at the bottom of the card to see which sources were used for the current word.</div>
-
+  <section class="card mb-3"><div class="card-header fw-semibold"><span id="g-lang">Languages</span></div><div class="card-body vstack gap-2">
+<div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="langEn"><label class="form-check-label" for="langEn">English words</label></div>
+<div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="langDe"><label class="form-check-label" for="langDe">German words (Deutsch)</label></div>
+  </div></section>
+  <section class="card mb-3"><div class="card-header fw-semibold"><span id="g-show">What to show</span></div><div class="card-body vstack gap-2">
+<div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="showSyn"><label class="form-check-label" for="showSyn">Synonyms (مترادف)</label></div>
+<div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="showAnt"><label class="form-check-label" for="showAnt">Antonyms (متضاد)</label></div>
+<div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="autoTr"><label class="form-check-label" for="autoTr">Click a word to translate it (no need to select it first)</label></div>
+<div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="showFa"><label class="form-check-label" for="showFa">Persian meanings (فارسی)</label></div>
+<div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="showEn"><label class="form-check-label" for="showEn">English meanings</label></div>
+  </div></section>
+  <section class="card mb-3"><div class="card-header fw-semibold"><span id="g-hl">Highlights</span></div><div class="card-body vstack gap-2">
+<div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="sentHover"><label class="form-check-label" for="sentHover">Sentence under the mouse (orange, with a bracket under it)</label></div>
+<div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="lineTr"><label class="form-check-label" for="lineTr">Translation line at the bottom of the page for the sentence under the mouse (uses the Persian / English switches)</label></div>
+<div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="hlPin"><label class="form-check-label" for="hlPin">Sentence of the word you clicked or selected (yellow)</label></div>
+<div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="hlWord"><label class="form-check-label" for="hlWord">The word you clicked (green)</label></div>
+<div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="hlActive"><label class="form-check-label" for="hlActive">Sentence while its meaning is shown (strong yellow, after a double-click)</label></div>
+<div class="form-text">Double-click a word to see the meaning of its whole sentence. This works even when every highlight is off.</div>
+  </div></section>
+  <section class="card mb-3"><div class="card-header fw-semibold"><span id="g-col">Highlight colours</span></div><div class="card-body vstack gap-2">
+    <div class="d-flex align-items-center gap-2"><label class="form-label mb-0" for="hlTheme">Theme</label><select id="hlTheme" class="form-select w-auto"></select></div>
+    <div id="hlPickers"></div>
+    <div class="d-flex align-items-center gap-2"><label class="form-label mb-0" for="hlA">Strength</label><input type="range" class="form-range w-50" id="hlA" min="30" max="160" step="5" value="100"><span id="hlAval">100%</span></div>
+    <div class="form-text">Pick a theme or change any colour yourself (the theme then becomes "Custom"). "Auto" themes switch between a light-page and a dark-page palette by themselves. Brackets use the same colours.</div>
+  </div></section>
+  <section class="card mb-3"><div class="card-header fw-semibold"><span id="g-anim">Animation speed</span></div><div class="card-body vstack gap-2">
+    <div class="d-flex align-items-center gap-2">
+      <select id="animMode" class="form-select w-auto">
+        <option value="fast">Fast (120 ms)</option>
+        <option value="normal">Normal (250 ms)</option>
+        <option value="custom">Custom</option>
+      </select>
+      <label id="animMsWrap" class="d-flex align-items-center gap-2">Milliseconds <input type="number" class="form-control" id="animMs" min="0" max="2000" step="10" value="250" style="width:100px"></label>
+    </div>
+    <div class="form-text">Speed of the card's fade, size change and glide, and of the highlight fades. 0 turns the animations off.</div>
+  </div></section>
+  <section class="card mb-3"><div class="card-header fw-semibold"><span id="g-about">About &amp; sources</span></div><div class="card-body vstack gap-2">
+    <div class="form-text">English antonyms come from Datamuse, German antonyms from German Wiktionary. Neither needs a key.</div>
+    <div class="form-text">SyncBrain Words uses: Datamuse (English synonyms and antonyms), Free Dictionary API (English definitions and recordings), OpenThesaurus (German synonyms), German Wiktionary (German antonyms), Google Translate (Persian / English / German translations and voice). Hover the logo line at the bottom of the card to see which sources were used for the current word.</div>
+  </div></section>
   <div id="msg"></div>
   <script src="options.js"></script>
 </body>

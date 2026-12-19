@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-const say = (t, bad) => { $('msg').textContent = t; $('msg').style.color = bad ? '#b91c1c' : '#047857'; };
+const say = (t, bad) => { $('msg').textContent = t; $('msg').style.color = bad ? '#f87171' : '#4ade80'; };
 
 const BOOLS = { langEn: true, langDe: true, showSyn: true, showAnt: true, autoTr: true, showFa: true, showEn: true, sentHover: true, lineTr: true, hlPin: true, hlWord: true, hlActive: true };
 const HL_KEYS = [['hover', 'Sentence under the mouse'], ['hword', 'Word under the mouse'], ['pin', 'Sentence of the clicked word'], ['active', 'Sentence being translated'], ['word', 'Clicked word']];
@@ -96,7 +96,7 @@ async function load() {
 }
 
 function syncAnim() {
-  $('animMsWrap').style.display = $('animMode').value === 'custom' ? 'inline' : 'none';
+  $('animMsWrap').style.display = $('animMode').value === 'custom' ? 'flex' : 'none';
 }
 $('animMode').addEventListener('change', async () => {
   syncAnim();

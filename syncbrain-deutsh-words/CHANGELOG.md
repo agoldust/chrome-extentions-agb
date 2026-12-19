@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.50
+Settings page redesigned: dark theme (Bootstrap 5.3 dark mode, bundled locally, no network), settings grouped into cards (Languages, What to show, Highlights, Colours, Animation, About) with switches and a quick-jump menu.
+
 ## 1.3.49
 Translation line at the bottom of the page: hovering a sentence shows its Persian and/or English translation (follows the Persian/English switches; the source language is skipped). Can be switched off in Settings (lineTr).
 

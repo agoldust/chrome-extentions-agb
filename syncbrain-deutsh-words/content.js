@@ -1277,13 +1277,19 @@
     };
     const key = (showFa ? 'f' : '-') + (showEn ? 'e' : '-') + text;
     if (lineMem.has(key)) { show(lineMem.get(key)); return; }
-    // the row appears at once in a loading state; the text replaces it when the translation arrives
+    // the row appears at once in a loading state; the text replaces it when the translation arrives.
+    // First the local database is asked (instant answer, no download); only without a saved answer the translation is requested.
     s.fa.textContent = '';
     s.en.textContent = '';
     s.row.classList.add('wait');
     lineHost.style.setProperty('--t', animMs + 'ms');
     s.row.hidden = false;
     lineRefresh();
+    try {
+      chrome.runtime.sendMessage({ type: 'lineTr', text, fa: showFa, en: showEn, cacheOnly: true }).then((r) => {
+        if (r && s.text === text) { clearTimeout(s.t); if (lineMem.size > 100) lineMem.clear(); lineMem.set(key, r); show(r); }
+      }, () => {});
+    } catch {}
     s.t = setTimeout(() => {
       try {
         chrome.runtime.sendMessage({ type: 'lineTr', text, fa: showFa, en: showEn }).then((r) => {

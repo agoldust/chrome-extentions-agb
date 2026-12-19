@@ -386,7 +386,16 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onConnect) {
     const text = msg.text.slice(0, 1200);
     const key = (msg.fa ? 'f' : '-') + (msg.en ? 'e' : '-') + text;
     if (lineCache.has(key)) { sendResponse(lineCache.get(key)); return; }
+    // already saved in the local database (even from an earlier browser session): answer from it, no download
+    if (msg.cacheOnly) {
+      dbGet('line:' + key).then((h) => {
+        if (h && Date.now() - h.t < DB_TTL) { lineCache.set(key, h.v); sendResponse(h.v); } else sendResponse(null);
+      }, () => sendResponse(null));
+      return true;
+    }
     (async () => {
+      const hit = await dbGet('line:' + key);
+      if (hit && Date.now() - hit.t < DB_TTL) { lineCache.set(key, hit.v); return hit.v; }
       const first = await gtx(text, 'auto', msg.fa ? 'fa' : 'en');
       const src = first.src || '';
       const out = { src, fa: '', en: '' };
@@ -394,6 +403,7 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onConnect) {
       if (msg.en && src !== 'en') out.en = msg.fa ? (await gtx(text, 'auto', 'en')).main : first.main;
       if (lineCache.size > 200) lineCache.clear();
       lineCache.set(key, out);
+      dbPut('line:' + key, { t: Date.now(), v: out });
       return out;
     })().then(sendResponse, () => sendResponse(null));
     return true;

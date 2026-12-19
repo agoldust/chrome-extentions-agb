@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.86
+Sentence translations are saved in the local database too. When a hovered sentence was translated before (also in an earlier browser session) its row is filled straight from the database - no loading wait, no download. Only unknown sentences are requested.
+
 ## 1.3.85
 Hovering a sentence adds its row to the bottom translation line at once, in a loading state (spinner + shimmer bar); the translation replaces it when it arrives. Already-known sentences show instantly; if the translation fails the row disappears.
 

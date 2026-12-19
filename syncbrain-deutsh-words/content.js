@@ -430,7 +430,7 @@
     panel.style.left = p.left + 'px';
     panel.style.top = p.top + 'px';
     drawLink(p.side, p.left, tw, p.top, th);
-    lineAvoid(p.top + th);
+    lineAvoid(p.top + th, p.left, p.left + tw);
   }
 
   function dropDetails() {
@@ -944,31 +944,41 @@
     lineHost.style.setProperty('--t', animMs + 'ms');
     (document.body || document.documentElement).append(lineHost);
     topLayer(lineHost);
-    lineAvoid(lineCardBottom);
+    lineAvoid(lineCard && lineCard.bottom, lineCard && lineCard.left, lineCard && lineCard.right);
   }
-  // When the pop-up card reaches down into the area of the bottom translation line, the line moves to the top of the page
-  // (and goes back to the bottom when the card is gone or sits higher).
-  let lineCardBottom = null;
-  function lineAvoid(cardBottom) {
-    lineCardBottom = cardBottom;
+  // When the pop-up card reaches down into the area of the bottom translation line, the line steps aside: to the free space on
+  // the left of the card (or on its right) so both stay where they are; only when neither side has room (at least 260 px)
+  // the line moves to the top of the page. It slides there (FLIP) and goes back to the bottom when the card is gone.
+  let lineCard = null; // { bottom, left, right } of the card, or null
+  function lineAvoid(bottom, left, right) {
+    lineCard = bottom == null ? null : { bottom, left, right };
     if (!lineHost) return;
     const zone = (lineEl ? lineEl.offsetHeight : 40) + 24;
-    const top = cardBottom != null && cardBottom > window.innerHeight - zone;
-    if (top === lineHost.classList.contains('top')) return;
-    // slide to the other edge instead of fading out and in (FLIP: jump there, then animate from the old position)
+    const W = window.innerWidth;
+    let mode = 'bottom';
+    if (lineCard && lineCard.bottom > window.innerHeight - zone) {
+      if (lineCard.left - 12 >= 260) mode = 'left';
+      else if (W - lineCard.right - 12 >= 260) mode = 'right';
+      else mode = 'top';
+    }
+    const st = lineHost.style;
     const visible = lineEl && lineEl.classList.contains('on');
-    const before = visible ? lineEl.getBoundingClientRect().top : 0;
-    lineHost.classList.toggle('top', top);
-    lineHost.style.setProperty('top', top ? '0' : 'auto');
-    lineHost.style.setProperty('bottom', top ? 'auto' : '0');
-    if (!visible) return;
-    const delta = before - lineEl.getBoundingClientRect().top;
-    if (!delta) return;
-    lineHost.style.setProperty('transition', 'none');
-    lineHost.style.setProperty('transform', 'translateY(' + delta + 'px)');
+    const r0 = visible ? lineEl.getBoundingClientRect() : null;
+    lineHost.classList.toggle('top', mode === 'top');
+    st.setProperty('top', mode === 'top' ? '0' : 'auto');
+    st.setProperty('bottom', mode === 'top' ? 'auto' : '0');
+    st.setProperty('left', mode === 'right' ? lineCard.right + 12 + 'px' : mode === 'left' ? '12px' : '0');
+    st.setProperty('right', mode === 'left' ? W - lineCard.left + 12 + 'px' : mode === 'right' ? '12px' : '0');
+    if (!r0) return;
+    const r1 = lineEl.getBoundingClientRect();
+    const dx = r0.left - r1.left;
+    const dy = r0.top - r1.top;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+    st.setProperty('transition', 'none');
+    st.setProperty('transform', 'translate(' + dx + 'px,' + dy + 'px)');
     void lineHost.offsetHeight;
-    lineHost.style.setProperty('transition', 'transform calc(var(--t, 250ms) * 1.4) ease');
-    lineHost.style.setProperty('transform', 'none');
+    st.setProperty('transition', 'transform calc(var(--t, 250ms) * 1.4) ease');
+    st.setProperty('transform', 'none');
   }
   function lineRefresh() {
     if (!lineEl) return;

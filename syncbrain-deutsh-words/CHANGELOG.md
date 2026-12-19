@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.62
+When the pop-up card reaches the area of the bottom translation line, the line first moves sideways into the free space left (or right) of the card, so both stay at the bottom; only if neither side has 260 px of room it slides to the top.
+
 ## 1.3.61
 The bottom translation line now slides between the bottom and the top of the page (smooth transition) instead of disappearing and showing up again.
 

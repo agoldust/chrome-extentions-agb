@@ -191,6 +191,17 @@
   }
 
   // after the extension is reloaded, an old page's script loses chrome.runtime: don't let that break the card
+  // Put our overlays in the browser's top layer (Popover API): it paints above every z-index on the page, so pop-ups of
+  // other extensions (which only use z-index) always end up under ours. Falls back to plain z-index when unsupported.
+  function topLayer(el) {
+    try {
+      if (typeof el.showPopover !== 'function') return;
+      for (const side of ['top', 'right', 'bottom', 'left']) if (!el.style.getPropertyValue(side)) el.style.setProperty(side, 'auto');
+      el.style.setProperty('margin', '0');
+      el.setAttribute('popover', 'manual');
+      el.showPopover();
+    } catch {}
+  }
   function safeUrl(p) {
     try { return chrome.runtime.getURL(p); } catch { return ''; }
   }
@@ -271,6 +282,7 @@
     els.svg.append(els.path, els.dot);
     root.append(style, els.svg, panel);
     document.documentElement.appendChild(host);
+    topLayer(host);
     new ResizeObserver(fit).observe(panel);
   }
 
@@ -902,7 +914,7 @@
   function lineBuild() {
     if (lineHost) return;
     lineHost = document.createElement('div');
-    lineHost.style.cssText = 'all:initial;position:fixed;left:0;right:0;bottom:0;z-index:2147483646;pointer-events:none;';
+    lineHost.style.cssText = 'all:initial;position:fixed;left:0;right:0;bottom:0;z-index:2147483647;pointer-events:none;';
     const r = lineHost.attachShadow({ mode: 'closed' });
     const st = document.createElement('style');
     st.textContent = `.l { box-sizing: border-box; margin: 0 auto 10px; width: fit-content; max-width: min(900px, calc(100vw - 24px)); padding: 4px 6px; border-radius: 10px;
@@ -928,6 +940,7 @@
     r.append(st, lineEl);
     lineHost.style.setProperty('--t', animMs + 'ms');
     (document.body || document.documentElement).append(lineHost);
+    topLayer(lineHost);
   }
   function lineRefresh() {
     if (!lineEl) return;
@@ -1073,7 +1086,7 @@
   function sentBracket(slot, range, dy) {
     if (!hb) {
       const hostEl = document.createElement('div');
-      hostEl.style.cssText = 'all:initial;position:fixed;left:0;top:0;width:0;height:0;z-index:2147483646;pointer-events:none;';
+      hostEl.style.cssText = 'all:initial;position:fixed;left:0;top:0;width:0;height:0;z-index:2147483647;pointer-events:none;';
       const NS = 'http://www.w3.org/2000/svg';
       const svg = document.createElementNS(NS, 'svg');
       svg.setAttribute('style', 'position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;overflow:visible;');
@@ -1090,6 +1103,7 @@
       hostEl.style.setProperty('--t', animMs + 'ms');
       hostEl.attachShadow({ mode: 'closed' }).append(svg);
       document.documentElement.appendChild(hostEl);
+      topLayer(hostEl);
       hb = { hostEl, svg, paths };
     }
     let rects = [];

@@ -96,6 +96,8 @@
       font-family: Vazirmatn, "Segoe UI", Tahoma, sans-serif; }
     .ren { color: #374151; }
     .panel.wide { width: max-content; min-width: 470px; max-width: min(1400px, calc(100vw - 16px)); }
+    .panel.sentence { border-color: #facc15; box-shadow: 0 12px 34px rgba(15,23,42,.28), 0 0 0 2px rgba(250,204,21,.55); }
+    .panel.sentence .bar { border-bottom: 2px solid #facc15; }
     .panel.wide .word { overflow-wrap: break-word; }
     .nofa .fa, .nofa .faalts, .nofa .rfa, .nofa .dfa, .nofa .dalts, .nofa .ex .f { display: none; }
     .noen .enline, .noen .ren, .noen .den { display: none; }
@@ -518,6 +520,10 @@
       case 'head':
         state.resLang = m.lang;
         panel.classList.toggle('wide', !!m.phrase);
+        // whole-sentence lookups are yellow (like the highlight); single words stay indigo
+        panel.classList.toggle('sentence', !!m.phrase);
+        els.path.setAttribute('stroke', m.phrase ? '#d97706' : '#6366f1');
+        els.dot.setAttribute('fill', m.phrase ? '#d97706' : '#6366f1');
         // a whole sentence is already on the page (underlined), so the card does not repeat it
         els.word.textContent = m.phrase ? 'Sentence' : m.word;
         els.word.classList.toggle('long', !m.phrase && m.word.length > 30);

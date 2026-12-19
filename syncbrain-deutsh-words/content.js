@@ -11,6 +11,9 @@
   let sentHover = true;
   let showFa = true;
   let autoTr = true;
+  let hlPin = true;
+  let hlWord = true;
+  let hlActive = true;
   let showEn = true;
   let host = null;
   let root = null;
@@ -26,12 +29,15 @@
   const state = { trLines: {}, range: null, fx: 0, fy: 0, first: null, last: null, all: null, audio: '', text: '', lang: '', resLang: '', x: 0, my: 0, rows: [], antRows: [] };
 
   try {
-    chrome.storage.local.get(['enabled', 'sentHover', 'showFa', 'showEn', 'autoTr']).then((r) => {
+    chrome.storage.local.get(['enabled', 'sentHover', 'showFa', 'showEn', 'autoTr', 'hlPin', 'hlWord', 'hlActive']).then((r) => {
       enabled = r.enabled !== false;
       sentHover = r.sentHover !== false;
       showFa = r.showFa !== false;
       showEn = r.showEn !== false;
       autoTr = r.autoTr !== false;
+      hlPin = r.hlPin !== false;
+      hlWord = r.hlWord !== false;
+      hlActive = r.hlActive !== false;
       applyShow();
     });
     chrome.storage.onChanged.addListener((c) => {
@@ -45,6 +51,10 @@
       if (c.autoTr) autoTr = c.autoTr.newValue !== false;
       if (c.showFa) { showFa = c.showFa.newValue !== false; applyShow(); }
       if (c.showEn) { showEn = c.showEn.newValue !== false; applyShow(); }
+      // each kind of highlight can be switched off in Settings; switching it off removes it at once
+      if (c.hlPin) { hlPin = c.hlPin.newValue !== false; if (!hlPin) setHL('slb-pin', null); }
+      if (c.hlWord) { hlWord = c.hlWord.newValue !== false; if (!hlWord) setHL('slb-word', null); }
+      if (c.hlActive) { hlActive = c.hlActive.newValue !== false; if (!hlActive) setHL('slb-active', null); }
       if (c.sentHover) {
         sentHover = c.sentHover.newValue !== false;
         if (!sentHover) clearHover();
@@ -96,6 +106,9 @@
       font-family: Vazirmatn, "Segoe UI", Tahoma, sans-serif; }
     .ren { color: #374151; }
     .panel.wide { width: max-content; min-width: 470px; max-width: min(1400px, calc(100vw - 16px)); }
+    .panel.glide { transition: left .28s ease, top .28s ease; }
+    .wire.glide path { transition: d .28s ease, stroke .3s ease; }
+    .wire.glide circle { transition: cx .28s ease, cy .28s ease, fill .3s ease; }
     .panel.sentence { border-color: #facc15; box-shadow: 0 12px 34px rgba(15,23,42,.28), 0 0 0 2px rgba(250,204,21,.55); }
     .panel.sentence .bar { border-bottom: 2px solid #facc15; }
     .panel.wide .word { overflow-wrap: break-word; }
@@ -280,8 +293,11 @@
       d += ' ' + bracketPath(state.lines, side === 'above' ? 0 : state.lines.length - 1);
     }
     els.path.setAttribute('d', d);
+    els.path.style.setProperty('d', `path("${d}")`); // CSS copy of the path, so it can glide to the next word
     els.dot.setAttribute('cx', ex);
     els.dot.setAttribute('cy', ey);
+    els.dot.style.setProperty('cx', ex + 'px');
+    els.dot.style.setProperty('cy', ey + 'px');
     els.svg.style.display = 'block';
   }
 
@@ -374,8 +390,20 @@
     state.resLang = '';
   }
 
+  let glideT = 0;
   function lookup(text, lang) {
+    const wasOpen = !!panel && panel.style.display === 'block';
     ensureUi();
+    // a card that is already open glides (card + bracket + wire) to the next word instead of jumping
+    panel.classList.toggle('glide', wasOpen);
+    els.svg.classList.toggle('glide', wasOpen);
+    clearTimeout(glideT);
+    if (wasOpen) {
+      glideT = setTimeout(() => {
+        panel.classList.remove('glide');
+        els.svg.classList.remove('glide');
+      }, 500);
+    }
     state.text = text;
     state.lang = lang || '';
     resetPanel(text);
@@ -671,6 +699,8 @@
     (e) => {
       if (host && e.composedPath().includes(host)) return;
       if (panel && panel.style.display === 'block') {
+        // a plain left click may land on another word: keep the card, the click handler replaces or closes it
+        if (autoTr && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) return;
         closePanel();
         state.text = '';
       }
@@ -732,8 +762,12 @@
     paintHL();
     if (busy) hlRaf = requestAnimationFrame(stepHL);
   }
+  function hlOn(name) {
+    return name === 'slb-hover' ? sentHover : name === 'slb-pin' ? hlPin : name === 'slb-word' ? hlWord : hlActive;
+  }
   function setHL(name, range) {
     if (!hasHL) return;
+    if (range && !hlOn(name)) range = null;
     if (range) {
       const hl = new Highlight(range);
       hl.priority = name === 'slb-word' ? 2 : name === 'slb-active' ? 1 : 0;
@@ -833,7 +867,7 @@
   }
   function showHover() {
     if (!hov) return;
-    if (state.pin && sameRange(hov.range, state.pin)) {
+    if (state.pin && (hlPin || state.pinCard) && sameRange(hov.range, state.pin)) {
       setHL('slb-hover', null);
       hideBracket('hov');
     } else {
@@ -853,7 +887,7 @@
     state.pinCard = !!cardOwned;
     if (s && hasHL) {
       if (cardOwned) setHL('slb-active', state.pin);
-      else if (sentHover) setHL('slb-pin', state.pin);
+      else setHL('slb-pin', state.pin);
     }
     showHover();
   }
@@ -1079,7 +1113,14 @@
       clickTimer = setTimeout(() => {
         if (window.getSelection().toString().trim()) return;
         const w = wordAt(x, y);
-        if (!w) return;
+        if (!w) {
+          // clicked somewhere that is not a word: close the card
+          if (panel && panel.style.display === 'block') {
+            closePanel();
+            state.text = '';
+          }
+          return;
+        }
         state.range = w.range;
         state.fx = x;
         state.fy = y;

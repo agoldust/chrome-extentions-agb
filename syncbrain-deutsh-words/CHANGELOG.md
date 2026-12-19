@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.68
+Settings page uses the full window width: the cards flow into several columns (about 440 px each, up to 1500 px wide) instead of one narrow column; a narrow window still shows one column.
+
 ## 1.3.67
 The bottom line chooses its place only after the pop-up card has its final size: it waits until the data has loaded and the card's size animation is over (at least half a second after the last change), then decides from the card's final position.
 

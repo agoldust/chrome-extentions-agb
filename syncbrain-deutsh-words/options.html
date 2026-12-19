@@ -6,7 +6,10 @@
 <title>SyncBrain Words - Settings</title>
 <link rel="stylesheet" href="bootstrap.min.css">
 <style>
-  body { background: #0b1220; max-width: 700px; margin: 0 auto; padding: 28px 16px 70px; }
+  body { background: #0b1220; max-width: 1500px; margin: 0 auto; padding: 28px 24px 70px; }
+  /* the settings cards flow into as many columns as the window width allows (one column on a narrow window) */
+  .cols { column-width: 440px; column-gap: 18px; }
+  .cols > .card { break-inside: avoid; display: inline-block; width: 100%; }
   h1 img { width: 34px; height: 34px; border-radius: 8px; }
   .card { background: #111a2e; border-color: #1f2a44; }
   .card-header { background: #16213a; border-color: #1f2a44; }
@@ -23,6 +26,7 @@
   <h1 class="h4 d-flex align-items-center gap-2 mb-1"><img src="icons/icon48.png" alt="">SyncBrain Words <span class="text-secondary fs-6 fw-normal">Settings</span></h1>
   <nav class="nav-tabs-lite mb-3"><a href="#g-lang">Languages</a><a href="#g-show">What to show</a><a href="#g-hl">Highlights</a><a href="#g-col">Colours</a><a href="#g-cur">Cursor</a><a href="#g-anim">Animation</a><a href="#g-about">About</a></nav>
 
+  <div class="cols">
   <section class="card mb-3"><div class="card-header fw-semibold"><span id="g-lang">Languages</span></div><div class="card-body vstack gap-2">
 <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="langEn"><label class="form-check-label" for="langEn">English words</label></div>
 <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="langDe"><label class="form-check-label" for="langDe">German words (Deutsch)</label></div>
@@ -67,6 +71,7 @@
     <div class="form-text">English antonyms come from Datamuse, German antonyms from German Wiktionary. Neither needs a key.</div>
     <div class="form-text">SyncBrain Words uses: Datamuse (English synonyms and antonyms), Free Dictionary API (English definitions and recordings), OpenThesaurus (German synonyms), German Wiktionary (German antonyms), Google Translate (Persian / English / German translations and voice). Hover the logo line at the bottom of the card to see which sources were used for the current word.</div>
   </div></section>
+  </div>
   <div id="msg"></div>
   <script src="options.js"></script>
 </body>

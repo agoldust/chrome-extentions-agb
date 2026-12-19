@@ -103,7 +103,9 @@ $('curOp').addEventListener('change', async () => {
 });
 
 function syncAnim() {
-  $('animMsWrap').style.display = $('animMode').value === 'custom' ? 'flex' : 'none';
+  const custom = $('animMode').value === 'custom';
+  $('animMsWrap').classList.toggle('off', !custom);
+  $('animMs').disabled = !custom;
 }
 $('animMode').addEventListener('change', async () => {
   syncAnim();

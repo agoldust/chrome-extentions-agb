@@ -24,6 +24,9 @@
   .lsgrid { display: grid; grid-template-columns: 90px 1fr 80px 120px 56px; gap: 6px; align-items: center; }
   .lshead { font-size: 13px; color: #cbd5e1; }
   .form-control-color { width: 46px; height: 30px; padding: 2px; }
+  /* the milliseconds box belongs to "Custom": otherwise it fades out and cannot be reached or clicked (Bootstrap's d-flex !important beats display:none, so visibility is used) */
+  #animMsWrap { transition: opacity .2s ease, visibility .2s; }
+  #animMsWrap.off { opacity: 0; visibility: hidden; pointer-events: none; }
   .nav-tabs-lite a:hover { color: #e2e8f0; }
 </style>
 </head>

@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.80
+Offscreen audio: the stop function is renamed so it no longer replaces the browser's own window.stop().
+
 ## 1.3.79
 Review fixes:
 - Read aloud of long text: Google's voice stops after about 200 characters, so a selected paragraph was cut off. Long text is now read in pieces (split at sentence ends, commas or spaces), up to 1500 characters. Clicking a speaker again while the same text is being read stops it.

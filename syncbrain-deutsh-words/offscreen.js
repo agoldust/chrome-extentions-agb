@@ -4,7 +4,7 @@ let current = null;
 let playing = false;
 let playingText = '';
 let runId = 0;
-function stop() {
+function stopAudio() {
   runId++;
   playing = false;
   if (current) { current.pause(); current = null; }
@@ -15,7 +15,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.target !== 'offscreen') return;
   // the same text again while it is still being read = stop
   if (playing && msg.text === playingText) {
-    stop();
+    stopAudio();
     sendResponse({ ok: true, stopped: true });
     return;
   }

@@ -668,8 +668,8 @@
     try {
       const sheet = new CSSStyleSheet();
       sheet.replaceSync(
-        '::highlight(slb-hover){background-color:rgba(59,130,246,.16);}' +
-          '::highlight(slb-active){background-color:rgba(59,130,246,.34);}'
+        '::highlight(slb-hover){background-color:rgba(250,204,21,.4);}' +
+          '::highlight(slb-active){background-color:rgba(250,204,21,.7);}'
       );
       document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
     } catch {}
@@ -680,9 +680,38 @@
     if (range) globalThis.CSS.highlights.set(name, new Highlight(range));
     else globalThis.CSS.highlights.delete(name);
   }
+  // Small separate overlay: an amber bracket under the sentence that is highlighted (no card needed yet).
+  let hb = null;
+  function hoverBracket(range) {
+    if (!hb) {
+      const hostEl = document.createElement('div');
+      hostEl.style.cssText = 'all:initial;position:fixed;left:0;top:0;width:0;height:0;z-index:2147483646;pointer-events:none;';
+      const NS = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(NS, 'svg');
+      svg.setAttribute('style', 'position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;overflow:visible;');
+      const path = document.createElementNS(NS, 'path');
+      for (const [k, v] of Object.entries({ fill: 'none', stroke: '#d97706', 'stroke-width': '1.8',
+        'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) path.setAttribute(k, v);
+      svg.append(path);
+      hostEl.attachShadow({ mode: 'closed' }).append(svg);
+      document.documentElement.appendChild(hostEl);
+      hb = { hostEl, svg, path };
+    }
+    let rects = [];
+    try { rects = Array.from(range.getClientRects()).filter((r) => r.width > 1 && r.height > 1); } catch {}
+    if (!rects.length) { hb.svg.style.display = 'none'; return; }
+    const lastTop = rects[rects.length - 1].top;
+    const line = rects.filter((r) => Math.abs(r.top - lastTop) < 4);
+    const L = Math.max(0, Math.min(...line.map((r) => r.left)));
+    const R = Math.min(window.innerWidth, Math.max(...line.map((r) => r.right)));
+    const y0 = Math.max(...line.map((r) => r.bottom)) + 1;
+    hb.path.setAttribute('d', `M${L} ${y0} V${y0 + 6} H${R} V${y0}`);
+    hb.svg.style.display = 'block';
+  }
   function clearHover() {
     hov = null;
     setHL('slb-hover', null);
+    if (hb) hb.svg.style.display = 'none';
   }
   function clearActive() {
     setHL('slb-active', null);
@@ -798,6 +827,7 @@
     }
     hov = s;
     setHL('slb-hover', s.range);
+    hoverBracket(s.range);
   }
 
   document.addEventListener(
@@ -814,6 +844,7 @@
     true
   );
   document.addEventListener('mouseleave', clearHover);
+  window.addEventListener('scroll', () => { if (hov) clearHover(); }, true);
   document.addEventListener('mousedown', (e) => {
     if (e.button === 0) clearHover();
     // stop the Windows middle-click auto-scroll when it is used on a highlighted sentence

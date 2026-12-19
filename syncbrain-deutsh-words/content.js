@@ -1027,10 +1027,11 @@
     return null;
   }
 
-  function inRects(range, x, y) {
+  // extraTop: more room above the text (sentences get 5 px more so the highlight does not drop away too quickly)
+  function inRects(range, x, y, extraTop = 0) {
     try {
       for (const r of range.getClientRects()) {
-        if (x >= r.left - 3 && x <= r.right + 3 && y >= r.top - 3 && y <= r.bottom + 3) return true;
+        if (x >= r.left - 3 && x <= r.right + 3 && y >= r.top - 3 - extraTop && y <= r.bottom + 3) return true;
       }
     } catch {}
     return false;
@@ -1106,7 +1107,7 @@
     } catch {
       return null;
     }
-    if (!inRects(range, x, y)) return null;
+    if (!inRects(range, x, y, 5)) return null;
     return { range, text: clean };
   }
 
@@ -1135,7 +1136,7 @@
   function updateHover() {
     moveTimer = 0;
     if (!lastMove || !enabled || !sentHover || !hasHL) return;
-    if (!(hov && inRects(hov.range, lastMove.x, lastMove.y))) {
+    if (!(hov && inRects(hov.range, lastMove.x, lastMove.y, 5))) {
       const s = sentenceAt(lastMove.x, lastMove.y);
       if (!s) {
         clearHover();

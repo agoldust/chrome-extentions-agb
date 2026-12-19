@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.40
+Sentence hover area is 5 px larger above the text, so the highlight does not drop away too quickly.
+
 ## 1.3.39
 Dot cursor is smaller and has a soft shadow so it is easier to see.
 

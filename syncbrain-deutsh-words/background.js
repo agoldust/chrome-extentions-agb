@@ -112,7 +112,7 @@ async function deSynonyms(word) {
 }
 
 const DEFAULTS = {
-  langEn: true, langDe: true, showSyn: true, showAnt: true,
+  langEn: true, langDe: true, showSyn: true, showAnt: true, showFa: true, showEn: true,
   aiOn: undefined, providers: [], activeProvider: '',
 };
 async function getSettings() {
@@ -161,16 +161,16 @@ async function deAntonyms(word) {
   return [];
 }
 
-async function postList(post, key, items, sl) {
+async function postList(post, key, items, sl, s = {}) {
   post({ k: key + 's', items });
   if (!items.length) return;
   const words = items.map((i) => i.word);
   if (sl === 'de') {
     await Promise.all([
-      gtxBatch(words, 'de', 'fa').then((fa) => post({ k: key + 'fa', fa })),
-      gtxBatch(words, 'de', 'en').then((en) => post({ k: key + 'en', en })),
+      s.showFa === false ? null : gtxBatch(words, 'de', 'fa').then((fa) => post({ k: key + 'fa', fa })),
+      s.showEn === false ? null : gtxBatch(words, 'de', 'en').then((en) => post({ k: key + 'en', en })),
     ]);
-  } else {
+  } else if (s.showFa !== false) {
     post({ k: key + 'fa', fa: await gtxBatch(words, 'en', 'fa') });
   }
 }
@@ -199,7 +199,7 @@ async function aiExamples(word, lang, post, prov, wantAnts) {
     post({ k: 'ai', by: prov.name, examples: (obj.examples || []).slice(0, 3) });
     if (wantAnts) {
       const items = (obj.antonyms || []).slice(0, 6).map((w) => ({ word: String(w), pos: '', def: '', related: false }));
-      await postList(post, 'ant', items, 'de');
+      await postList(post, 'ant', items, 'de', s);
     }
   } catch (e) {
     post({ k: 'aierr', message: String((e && e.message) || e) });
@@ -245,18 +245,18 @@ async function run(raw, forcedLang, post, light = false) {
     post({ k: 'head', word: text, lang, fa: first });
     tasks.push(gtx(text, 'de', 'en').then((en) => post({ k: 'en', en })));
     if (s.showSyn) {
-      tasks.push(deSynonyms(text).then((items) => postList(post, 'syn', items, 'de')).catch(() => post({ k: 'syns', items: [] })));
+      tasks.push(deSynonyms(text).then((items) => postList(post, 'syn', items, 'de', s)).catch(() => post({ k: 'syns', items: [] })));
     }
     if (s.showAnt) {
-      tasks.push(deAntonyms(text).then((items) => postList(post, 'ant', items, 'de')).catch(() => post({ k: 'ants', items: [] })));
+      tasks.push(deAntonyms(text).then((items) => postList(post, 'ant', items, 'de', s)).catch(() => post({ k: 'ants', items: [] })));
     }
     if (prov) tasks.push(aiExamples(text, 'de', post, prov, false));
   } else {
     const word = text.toLowerCase();
     post({ k: 'head', word, lang, fa: first });
     tasks.push(dictionary(word).then((d) => post({ k: 'defs', phonetic: d.phonetic, meanings: d.meanings, audio: d.audio })));
-    if (s.showSyn) tasks.push(enSynonyms(word).then((items) => postList(post, 'syn', items, 'en')));
-    if (s.showAnt) tasks.push(enAntonyms(word).then((items) => postList(post, 'ant', items, 'en')).catch(() => post({ k: 'ants', items: [] })));
+    if (s.showSyn) tasks.push(enSynonyms(word).then((items) => postList(post, 'syn', items, 'en', s)));
+    if (s.showAnt) tasks.push(enAntonyms(word).then((items) => postList(post, 'ant', items, 'en', s)).catch(() => post({ k: 'ants', items: [] })));
     if (prov) tasks.push(aiExamples(word, 'en', post, prov, false));
   }
   await Promise.allSettled(tasks);

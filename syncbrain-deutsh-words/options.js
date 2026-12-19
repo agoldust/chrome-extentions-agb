@@ -1,7 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const say = (t, bad) => { $('msg').textContent = t; $('msg').style.color = bad ? '#b91c1c' : '#047857'; };
 
-const BOOLS = { langEn: true, langDe: true, showSyn: true, showAnt: true, sentHover: true, aiOn: false };
+const BOOLS = { langEn: true, langDe: true, showSyn: true, showAnt: true, showFa: true, showEn: true, sentHover: true, aiOn: false };
 const PRESETS = {
   grok: { name: 'Grok (xAI)', type: 'openai', baseUrl: 'https://api.x.ai/v1', model: 'grok-4.7' },
   openai: { name: 'OpenAI', type: 'openai', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4.1-mini' },

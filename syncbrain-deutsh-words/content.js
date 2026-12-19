@@ -9,18 +9,28 @@
   const LATIN = /[A-Za-zÄÖÜäöüß]/;
   let enabled = true;
   let sentHover = true;
+  let showFa = true;
+  let showEn = true;
   let host = null;
   let root = null;
   let panel = null;
   let port = null;
   const els = {};
   const detailPorts = new Set();
+  function applyShow() {
+    if (!panel) return;
+    panel.classList.toggle('nofa', !showFa);
+    panel.classList.toggle('noen', !showEn);
+  }
   const state = { trLines: {}, range: null, fx: 0, fy: 0, first: null, last: null, all: null, audio: '', text: '', lang: '', resLang: '', x: 0, my: 0, rows: [], antRows: [] };
 
   try {
-    chrome.storage.local.get(['enabled', 'sentHover']).then((r) => {
+    chrome.storage.local.get(['enabled', 'sentHover', 'showFa', 'showEn']).then((r) => {
       enabled = r.enabled !== false;
       sentHover = r.sentHover !== false;
+      showFa = r.showFa !== false;
+      showEn = r.showEn !== false;
+      applyShow();
     });
     chrome.storage.onChanged.addListener((c) => {
       if (c.enabled) {
@@ -30,6 +40,8 @@
           clearHover();
         }
       }
+      if (c.showFa) { showFa = c.showFa.newValue !== false; applyShow(); }
+      if (c.showEn) { showEn = c.showEn.newValue !== false; applyShow(); }
       if (c.sentHover) {
         sentHover = c.sentHover.newValue !== false;
         if (!sentHover) clearHover();
@@ -80,6 +92,11 @@
     .rfa { direction: rtl; text-align: right; font-weight: 600; color: #4f46e5;
       font-family: Vazirmatn, "Segoe UI", Tahoma, sans-serif; }
     .ren { color: #374151; }
+    .nofa .fa, .nofa .faalts, .nofa .rfa, .nofa .dfa, .nofa .dalts, .nofa .ex .f { display: none; }
+    .noen .enline, .noen .ren, .noen .den { display: none; }
+    .nofa .row { grid-template-columns: 24px 110px 1fr; }
+    .noen .row { grid-template-columns: 24px 110px 1fr; }
+    .nofa.noen .row { grid-template-columns: 24px 1fr; }
     .muted { color: #9ca3af; }
     .err { direction: rtl; text-align: right; color: #b91c1c; margin-top: 8px; }
     .aih { margin: 12px 0 2px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
@@ -134,6 +151,7 @@
     const style = h('style');
     style.textContent = CSS;
     panel = h('div', 'panel');
+    applyShow();
 
     const bar = h('div', 'bar');
     const logo = h('img', 'logo');

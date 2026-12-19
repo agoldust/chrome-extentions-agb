@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.57
+Pop-up card: the word 'Sentence' is no longer shown as the title of a sentence translation; the name and version of the extension moved from the bottom right to the top left, next to the icon; the speaker now sits right after the word in the title instead of at the far right.
+
 ## 1.3.56
 Text selected with the mouse is now drawn with our own highlight (follows the drag) and the default blue browser selection colour is hidden while it exists; two or more selected words are translated in the bottom line. Selections in input fields are left alone.
 

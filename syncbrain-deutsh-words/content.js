@@ -100,7 +100,7 @@
     @keyframes pop { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
     .bar { display: flex; align-items: center; gap: 8px; }
     .word.long { font-size: 14px; font-weight: 600; line-height: 1.35; }
-    .word { min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
+    .word { min-width: 0; flex: 0 1 auto; overflow-wrap: anywhere; font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
     .phon { color: #6b7280; }
     .chips { margin-left: auto; display: flex; gap: 2px; background: #f3f4f6; border-radius: 7px; padding: 2px; }
     .chip { border: none; background: none; padding: 2px 8px; border-radius: 5px; font: 600 11px/1.5 inherit;
@@ -150,6 +150,7 @@
     .wire { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; pointer-events: none;
       overflow: visible; display: none; }
     .logo { width: 20px; height: 20px; border-radius: 5px; flex: none; }
+    .brandtxt { font-size: 10.5px; color: #9ca3af; white-space: nowrap; flex: none; }
     .brand { display: flex; align-items: center; justify-content: flex-end; gap: 5px; margin-top: 6px;
       font-size: 10.5px; color: #9ca3af; }
     .brand img { width: 12px; height: 12px; border-radius: 3px; }
@@ -259,16 +260,12 @@
     els.ants = h('div', 'syns');
     els.ai = h('div', 'ai');
     els.foot = h('div', 'foot');
-    const brand = h('div', 'brand');
-    const bi = h('img');
-    bi.src = safeUrl('icons/icon48.png');
-    bi.alt = '';
-    bi.addEventListener('error', () => bi.remove());
+    // the name + version sit at the top, right next to the extension icon (hover for the data sources)
     let ver = '';
     try { ver = ' v' + chrome.runtime.getManifest().version; } catch {}
-    brand.append(bi, document.createTextNode('SyncBrain Words' + ver));
-    els.brand = brand;
-    panel.append(bar, els.fa, els.faAlts, els.en, els.tr, els.defs, els.synh, els.syns, els.anth, els.ants, els.ai, els.foot, els.brand);
+    els.brand = h('span', 'brandtxt', 'SyncBrain Words' + ver);
+    bar.insertBefore(els.brand, els.word);
+    panel.append(bar, els.fa, els.faAlts, els.en, els.tr, els.defs, els.synh, els.syns, els.anth, els.ants, els.ai, els.foot);
     const NS = 'http://www.w3.org/2000/svg';
     els.svg = document.createElementNS(NS, 'svg');
     els.svg.setAttribute('class', 'wire');
@@ -684,7 +681,7 @@
         els.path.setAttribute('stroke', bc);
         els.dot.setAttribute('fill', bc);
         // a whole sentence is already on the page (underlined), so the card does not repeat it
-        els.word.textContent = m.phrase ? 'Sentence' : m.word;
+        els.word.textContent = m.phrase ? '' : m.word; // a sentence is already on the page: no title
         els.word.classList.toggle('long', !m.phrase && m.word.length > 30);
         for (const c of els.chips.children) c.classList.toggle('on', c.dataset.l === m.lang);
         fillFa(m.fa);

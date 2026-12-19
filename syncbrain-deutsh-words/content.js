@@ -92,6 +92,8 @@
     .rfa { direction: rtl; text-align: right; font-weight: 600; color: #4f46e5;
       font-family: Vazirmatn, "Segoe UI", Tahoma, sans-serif; }
     .ren { color: #374151; }
+    .panel.wide { width: max-content; min-width: 470px; max-width: min(1400px, calc(100vw - 16px)); }
+    .panel.wide .word { overflow-wrap: break-word; }
     .nofa .fa, .nofa .faalts, .nofa .rfa, .nofa .dfa, .nofa .dalts, .nofa .ex .f { display: none; }
     .noen .enline, .noen .ren, .noen .den { display: none; }
     .nofa .row { grid-template-columns: 24px 110px 1fr; }
@@ -507,8 +509,10 @@
     switch (m.k) {
       case 'head':
         state.resLang = m.lang;
-        els.word.textContent = m.word;
-        els.word.classList.toggle('long', m.word.length > 30);
+        panel.classList.toggle('wide', !!m.phrase);
+        // a whole sentence is already on the page (underlined), so the card does not repeat it
+        els.word.textContent = m.phrase ? 'Sentence' : m.word;
+        els.word.classList.toggle('long', !m.phrase && m.word.length > 30);
         for (const c of els.chips.children) c.classList.toggle('on', c.dataset.l === m.lang);
         fillFa(m.fa);
         els.tr.textContent = '';

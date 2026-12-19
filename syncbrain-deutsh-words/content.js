@@ -373,14 +373,14 @@
     panel.style.maxHeight = 'none';
     const hn = panel.offsetHeight;
     const w = panel.offsetWidth;
-    const p = computePlacement(state, window.innerWidth, window.innerHeight, hn, w);
-    let th = Math.min(hn, p.maxH);
+    // while the next word loads, place the card as if it still had its old size (so the placement and the maximum height do not shrink it)
+    const hEff = hold ? Math.max(hn, hold.h) : hn;
+    const wEff = hold ? Math.max(w, hold.w) : w;
+    const p = computePlacement(state, window.innerWidth, window.innerHeight, hEff, wEff);
+    let th = Math.min(hEff, p.maxH);
     let tw = p.width;
     // while the next word is loading the card keeps its size; when the data is in it morphs to the new size
-    if (hold) {
-      th = Math.min(Math.max(th, hold.h), p.maxH);
-      tw = Math.min(Math.max(tw, hold.w), window.innerWidth - 16);
-    }
+    if (hold) tw = Math.min(Math.max(tw, hold.w), window.innerWidth - 16);
     panel.style.maxHeight = p.maxH + 'px';
     if (hadSize && prevH > 0) {
       panel.style.width = prevW + 'px';

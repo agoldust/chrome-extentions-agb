@@ -34,8 +34,6 @@ function readCols() {
 function setPickers(cols) {
   for (const [k] of HL_KEYS) $('col_' + k).value = cols[k];
   curA = cols.a || 1;
-  $('hlA').value = Math.round(curA * 100);
-  $('hlAval').textContent = Math.round(curA * 100) + '%';
 }
 function buildColourUi() {
   const sel = $('hlTheme');
@@ -61,12 +59,10 @@ function buildColourUi() {
       say('Saved.');
     });
   }
+  // overall opacity of all highlights (on top of the theme's own strength)
   $('hlA').addEventListener('input', () => { $('hlAval').textContent = $('hlA').value + '%'; });
   $('hlA').addEventListener('change', async () => {
-    curA = Number($('hlA').value) / 100;
-    sel.value = 'custom';
-    await chrome.storage.local.set({ hlTheme: 'custom', hlColors: readCols() });
-    await chrome.storage.local.remove('hlColorsDark');
+    await chrome.storage.local.set({ hlOp: Number($('hlA').value) });
     say('Saved.');
   });
   sel.addEventListener('change', async () => {
@@ -92,6 +88,9 @@ async function load() {
   $('animMode').value = ['fast', 'normal', 'custom'].includes(s.animMode) ? s.animMode : 'normal';
   $('animMs').value = Number.isFinite(Number(s.animMs)) && s.animMs !== undefined ? s.animMs : 250;
   showColours(s);
+  const op = Number.isFinite(Number(s.hlOp)) && s.hlOp !== undefined ? Math.max(10, Math.min(200, Number(s.hlOp))) : 100;
+  $('hlA').value = op;
+  $('hlAval').textContent = op + '%';
   syncAnim();
 }
 

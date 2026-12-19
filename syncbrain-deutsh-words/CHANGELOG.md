@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.52
+Settings: highlight opacity slider (10-200%) that makes all highlights more or less see-through; replaces the old per-theme Strength slider (themes keep their own tuning).
+
 ## 1.3.51
 Bottom translation line has two rows: the selected/clicked sentence stays fixed, and the sentence under the mouse is shown below it only while the mouse is on it.
 

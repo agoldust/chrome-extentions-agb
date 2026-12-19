@@ -14,6 +14,7 @@
   let animMs = 250;
   let hlCols = { hover: '#fb923c', pin: '#facc15', active: '#facc15', word: '#22c55e', hword: '#f97316', a: 1 };
   let lineTr = true;
+  let hlOp = 1; // overall highlight opacity from Settings (1 = 100%)
   let hlPin = true;
   let hlWord = true;
   let hlActive = true;
@@ -38,7 +39,8 @@
   const state = { trLines: {}, range: null, fx: 0, fy: 0, first: null, last: null, all: null, audio: '', text: '', lang: '', resLang: '', x: 0, my: 0, rows: [], antRows: [] };
 
   try {
-    chrome.storage.local.get(['enabled', 'sentHover', 'showFa', 'showEn', 'autoTr', 'hlPin', 'lineTr', 'hlWord', 'hlActive', 'animMode', 'animMs', 'hlColors', 'hlColorsDark', 'hlTheme']).then((r) => {
+    chrome.storage.local.get(['enabled', 'sentHover', 'showFa', 'showEn', 'autoTr', 'hlPin', 'lineTr', 'hlWord', 'hlActive', 'animMode', 'animMs', 'hlColors', 'hlColorsDark', 'hlTheme', 'hlOp']).then((r) => {
+      hlOp = Number.isFinite(Number(r.hlOp)) && r.hlOp !== undefined ? Math.max(0.1, Math.min(2, Number(r.hlOp) / 100)) : 1;
       enabled = r.enabled !== false;
       sentHover = r.sentHover !== false;
       showFa = r.showFa !== false;
@@ -66,6 +68,7 @@
       // each kind of highlight can be switched off in Settings; switching it off removes it at once
       if (c.hlColors || c.hlColorsDark || c.hlTheme) chrome.storage.local.get(['hlColors', 'hlColorsDark', 'hlTheme']).then((r) => setColors(r.hlColors, r.hlColorsDark, r.hlTheme === undefined && !r.hlColors));
       if (c.animMode || c.animMs) chrome.storage.local.get(['animMode', 'animMs']).then((r) => setAnim(r.animMode, r.animMs));
+      if (c.hlOp) { hlOp = Math.max(0.1, Math.min(2, Number(c.hlOp.newValue) / 100 || 1)); rebuildHL(); paintHL(); }
       if (c.lineTr) { lineTr = c.lineTr.newValue !== false; lineHide(); linePin(); }
       if (c.hlPin) { hlPin = c.hlPin.newValue !== false; if (!hlPin) setHL('slb-pin', null); }
       if (c.hlWord) { hlWord = c.hlWord.newValue !== false; if (!hlWord) setHL('slb-word', null); }
@@ -840,7 +843,7 @@
   const HL_COLOR = {};
   function rebuildHL() {
     const k = hlCols.a || 1; // theme strength: dark-page palettes use a lower value, pale palettes a higher one
-    for (const n of Object.keys(HL_ALPHA)) HL_COLOR[n] = [...hexRgb(hlCols[HL_KEY[n]]), Math.min(0.9, HL_ALPHA[n] * k)];
+    for (const n of Object.keys(HL_ALPHA)) HL_COLOR[n] = [...hexRgb(hlCols[HL_KEY[n]]), Math.min(0.95, HL_ALPHA[n] * k * hlOp)];
   }
   // Two palettes: one for light pages, one for dark pages (the dark one is optional). The page decides which is used.
   const COL_KEYS = ['hover', 'pin', 'active', 'word', 'hword'];

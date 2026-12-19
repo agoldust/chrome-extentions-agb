@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SyncBrain Words - Settings</title>
+<style>
+  body { font: 14px/1.5 "Segoe UI", system-ui, sans-serif; max-width: 560px; margin: 32px auto; padding: 0 16px; color: #111827; }
+  h1 { font-size: 20px; }
+  label { display: block; margin-top: 14px; font-weight: 600; }
+  input[type=text], input[type=password] { width: 100%; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 8px; font: inherit; }
+  .row { margin-top: 14px; display: flex; gap: 8px; align-items: center; }
+  button { padding: 8px 14px; border: none; border-radius: 8px; background: #4f46e5; color: #fff; font: inherit; cursor: pointer; }
+  button.sec { background: #e5e7eb; color: #111827; }
+  .hint { color: #6b7280; font-size: 12px; margin-top: 4px; }
+  #msg { margin-top: 12px; min-height: 1.4em; }
+</style>
+</head>
+<body>
+  <h1>SyncBrain Words · Grok (xAI)</h1>
+  <label><input type="checkbox" id="on"> Generate 3 example sentences with Grok (IT / office context + Persian)</label>
+  <label for="key">xAI API key</label>
+  <input type="password" id="key" placeholder="xai-..." autocomplete="off">
+  <div class="hint">Stored only in this browser (chrome.storage.local). It is never written to the extension files or to git.</div>
+  <label for="model">Model</label>
+  <input type="text" id="model" placeholder="grok-4.7">
+  <div class="hint">Model names change over time; check docs.x.ai if requests fail.</div>
+  <div class="row">
+    <button id="save">Save</button>
+    <button id="test" class="sec">Test key</button>
+    <button id="clear" class="sec">Remove key</button>
+  </div>
+  <div id="msg"></div>
+  <script src="options.js"></script>
+</body>
+</html>

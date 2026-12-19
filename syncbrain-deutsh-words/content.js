@@ -66,6 +66,12 @@
     .ren { color: #374151; }
     .muted { color: #9ca3af; }
     .err { direction: rtl; text-align: right; color: #b91c1c; margin-top: 8px; }
+    .aih { margin: 12px 0 2px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
+      color: #6b7280; display: flex; justify-content: space-between; }
+    .ex { padding: 5px 0; border-top: 1px solid #f1f5f9; }
+    .ex .s { color: #111827; }
+    .ex .f { direction: rtl; text-align: right; color: #4f46e5; font-family: Vazirmatn, "Segoe UI", Tahoma, sans-serif; }
+    .aierr { margin-top: 8px; color: #b45309; font-size: 11px; }
     .foot { margin-top: 8px; font-size: 10.5px; color: #9ca3af; }
     .sk { color: transparent !important; border-radius: 4px; min-height: 1em;
       background: linear-gradient(90deg, #eef2f7 25%, #e2e8f0 37%, #eef2f7 63%); background-size: 400% 100%;
@@ -74,7 +80,7 @@
     @media (prefers-color-scheme: dark) {
       .panel { background: #1e293b; color: #f1f5f9; border-color: #334155; }
       .chips { background: #0f172a; } .icon:hover { background: #0f172a; }
-      .fa, .rfa { color: #a5b4fc; } .faalts, .enline, .ren, .defs .d { color: #cbd5e1; }
+      .fa, .rfa, .ex .f { color: #a5b4fc; } .ex .s { color: #f1f5f9; } .ex { border-top-color: #334155; } .faalts, .enline, .ren, .defs .d { color: #cbd5e1; }
       .enline b { color: #67e8f9; } .row { border-top-color: #334155; } .syn { color: #f1f5f9; }
       .sk { background: linear-gradient(90deg, #334155 25%, #475569 37%, #334155 63%); background-size: 400% 100%; }
     }
@@ -120,8 +126,9 @@
     els.defs = h('div', 'defs');
     els.synh = h('div', 'synh');
     els.syns = h('div', 'syns');
+    els.ai = h('div', 'ai');
     els.foot = h('div', 'foot');
-    panel.append(bar, els.fa, els.faAlts, els.en, els.defs, els.synh, els.syns, els.foot);
+    panel.append(bar, els.fa, els.faAlts, els.en, els.defs, els.synh, els.syns, els.ai, els.foot);
     root.append(style, panel);
     document.documentElement.appendChild(host);
     new ResizeObserver(fit).observe(panel);
@@ -159,7 +166,7 @@
     els.phon.textContent = '';
     els.fa.textContent = '\u00a0';
     els.fa.className = 'fa sk';
-    for (const k of ['faAlts', 'en', 'defs', 'synh', 'syns', 'foot']) els[k].textContent = '';
+    for (const k of ['faAlts', 'en', 'defs', 'synh', 'syns', 'ai', 'foot']) els[k].textContent = '';
     for (const c of els.chips.children) c.classList.remove('on');
     state.rows = [];
     state.resLang = '';
@@ -267,6 +274,29 @@
           r.en.className = 'ren';
           r.en.textContent = t || '';
         });
+        break;
+      case 'aipending':
+        els.ai.textContent = '';
+        els.ai.append(h('div', 'aih'));
+        els.ai.firstChild.append(h('span', null, 'Examples · Grok'), h('span', null, 'مثال‌ها'));
+        for (let i = 0; i < 3; i++) els.ai.append(h('div', 'ex sk', '\u00a0\n\u00a0'));
+        break;
+      case 'ai': {
+        els.ai.textContent = '';
+        if (!m.examples.length) break;
+        const hd = h('div', 'aih');
+        hd.append(h('span', null, 'Examples · Grok'), h('span', null, 'مثال‌ها'));
+        els.ai.append(hd);
+        for (const ex of m.examples) {
+          const row = h('div', 'ex');
+          row.append(h('div', 's', ex.s || ''), h('div', 'f', ex.fa || ''));
+          els.ai.append(row);
+        }
+        break;
+      }
+      case 'aierr':
+        els.ai.textContent = '';
+        els.ai.append(h('div', 'aierr', 'Grok: ' + m.message));
         break;
       case 'done':
         for (const r of state.rows) {

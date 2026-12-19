@@ -105,6 +105,44 @@ async function deSynonyms(word) {
   return out;
 }
 
+// Optional: example sentences from Grok (xAI). Key is stored only in this browser (chrome.storage.local).
+async function aiExamples(word, lang, post) {
+  if (typeof chrome === 'undefined' || !chrome.storage) return;
+  const { grokOn = false, grokKey = '', grokModel = 'grok-4.7' } = await chrome.storage.local.get([
+    'grokOn', 'grokKey', 'grokModel',
+  ]);
+  if (!grokOn || !grokKey) return;
+  post({ k: 'aipending' });
+  try {
+    const res = await fetch('https://api.x.ai/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + grokKey },
+      body: JSON.stringify({
+        model: grokModel || 'grok-4.7',
+        temperature: 0.4,
+        messages: [
+          { role: 'system', content: 'You are a concise language tutor. Reply with JSON only, no markdown.' },
+          {
+            role: 'user',
+            content:
+              `Word (${lang === 'de' ? 'German' : 'English'}): "${word}". Give 3 short, simple example sentences ` +
+              'in that same language, using IT / programming / office contexts, each with a Persian translation. ' +
+              'JSON only: {"examples":[{"s":"...","fa":"..."}]}',
+          },
+        ],
+      }),
+      signal: AbortSignal.timeout(45000),
+    });
+    if (!res.ok) throw new Error('Grok HTTP ' + res.status);
+    const data = await res.json();
+    const txt = data.choices?.[0]?.message?.content || '';
+    const obj = JSON.parse(txt.match(/\{[\s\S]*\}/)[0]);
+    post({ k: 'ai', examples: (obj.examples || []).slice(0, 3) });
+  } catch (e) {
+    post({ k: 'aierr', message: String((e && e.message) || e) });
+  }
+}
+
 async function run(raw, forcedLang, post) {
   const text = raw.replace(/\s+/g, ' ').trim();
   const single = /^[\p{L}][\p{L}'’-]*$/u.test(text);
@@ -126,6 +164,7 @@ async function run(raw, forcedLang, post) {
   if (lang === 'de') {
     post({ k: 'head', word: text, lang, fa: first });
     await Promise.allSettled([
+      aiExamples(text, 'de', post),
       gtx(text, 'de', 'en').then((en) => post({ k: 'en', en })),
       deSynonyms(text).then(async (items) => {
         post({ k: 'syns', items });
@@ -140,6 +179,7 @@ async function run(raw, forcedLang, post) {
     const word = text.toLowerCase();
     post({ k: 'head', word, lang, fa: first });
     await Promise.allSettled([
+      aiExamples(word, 'en', post),
       dictionary(word).then((d) => post({ k: 'defs', phonetic: d.phonetic, meanings: d.meanings })),
       enSynonyms(word).then(async (items) => {
         post({ k: 'syns', items });
@@ -168,7 +208,7 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onConnect) {
       const post = (m) => { log.push(m); send(m); };
       try {
         await run(msg.text, msg.lang, post);
-        cache.set(key, log);
+        if (!log.some((m) => m.k === 'aierr')) cache.set(key, log);
         if (cache.size > 300) cache.delete(cache.keys().next().value);
       } catch (e) {
         send({ k: 'err', message: String((e && e.message) || e) });

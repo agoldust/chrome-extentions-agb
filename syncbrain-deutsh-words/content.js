@@ -921,14 +921,14 @@
     const st = document.createElement('style');
     st.textContent = `:host(.top) .l { margin: 10px auto 0; }
       .l { box-sizing: border-box; margin: 0 auto 10px; width: fit-content; max-width: min(900px, calc(100vw - 24px)); padding: 4px 6px; border-radius: 10px;
-      background: rgba(15,23,42,.92); color: #f1f5f9; font: 14px/1.5 "Segoe UI", Tahoma, system-ui, sans-serif; box-shadow: 0 6px 22px rgba(0,0,0,.3);
+      background: rgba(8,13,26,.97); color: #f8fafc; font: 15px/1.55 "Segoe UI", Tahoma, system-ui, sans-serif; box-shadow: 0 6px 22px rgba(0,0,0,.3);
       opacity: 0; transform: translateY(6px); transition: opacity var(--t, 250ms) ease, transform var(--t, 250ms) ease; }
       .l.on { opacity: 1; transform: none; }
       .r { padding: 4px 10px; border-left: 3px solid var(--c, #facc15); border-radius: 2px; margin: 3px 0;
-        background: color-mix(in srgb, var(--c, #facc15) 16%, transparent); transition: background-color var(--t, 250ms) ease; }
+        background: color-mix(in srgb, var(--c, #facc15) 20%, transparent); transition: background-color var(--t, 250ms) ease; }
       .r[hidden] { display: none; }
-      .fa { direction: rtl; text-align: right; font-family: Vazirmatn, Tahoma, "Segoe UI", sans-serif; color: #c7d2fe; }
-      .en { direction: ltr; text-align: left; color: #a5f3fc; }
+      .fa { direction: rtl; text-align: right; font-family: Vazirmatn, Tahoma, "Segoe UI", sans-serif; color: #ffffff; font-size: 16.5px; font-weight: 600; }
+      .en { direction: ltr; text-align: left; color: #7dd3fc; font-weight: 500; }
       .fa:empty, .en:empty { display: none; }
       .fa + .en { margin-top: 3px; }`;
     lineEl = document.createElement('div');

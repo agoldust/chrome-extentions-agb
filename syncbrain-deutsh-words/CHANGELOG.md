@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.71
+Bottom line is easier to read: nearly opaque dark background, larger text (Persian 16.5 px semi-bold in white, English in bright sky blue), slightly stronger row tint.
+
 ## 1.3.70
 The bottom line stays at the bottom centre as long as it does not touch the card: the card is compared with the box the line would occupy there (width follows the text length), not just with the bottom strip of the page. It moves aside only on a real overlap and comes back as soon as there is none; it is also re-checked when its text changes.
 

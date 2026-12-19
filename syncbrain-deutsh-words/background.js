@@ -1,6 +1,8 @@
 // SyncBrain Words - service worker.
 // Streams results to the page in small pieces so the card fills in progressively.
 
+try { importScripts('i18n.js'); } catch {} // texts for the toolbar badge / tooltip
+
 const TIMEOUT_MS = 8000;
 const POS = { n: 'noun', v: 'verb', adj: 'adj.', adv: 'adv.', u: '' };
 const cache = new Map(); // key -> array of messages (replayed instantly on repeat lookups)
@@ -128,6 +130,37 @@ async function enAntonyms(word) {
 // Post a word list, then its Persian (and, for German, English) meanings.
 // key: 'syn' | 'ant' -> messages syns/synfa/synen or ants/antfa/anten
 // German antonyms: the "Gegenwörter" section of German Wiktionary (free, no key).
+// Word types (noun, verb, adverb ...) of a German word, from the German Wiktionary heading {{Wortart|Verb|Deutsch}}.
+const DE_POS = { substantiv: 'noun', verb: 'verb', adjektiv: 'adjective', adverb: 'adverb', präposition: 'preposition', konjunktion: 'conjunction',
+  subjunktion: 'conjunction', pronomen: 'pronoun', interjektion: 'interjection', artikel: 'article', partikel: 'particle', numerale: 'numeral',
+  partizip: 'participle', 'partizip i': 'participle', 'partizip ii': 'participle', eigenname: 'proper noun', abkürzung: 'abbreviation',
+  'possessivpronomen': 'pronoun', 'demonstrativpronomen': 'pronoun', 'personalpronomen': 'pronoun', 'reflexivpronomen': 'pronoun',
+  'indefinitpronomen': 'pronoun', 'interrogativpronomen': 'pronoun', 'relativpronomen': 'pronoun', 'toponym': 'proper noun', 'vorname': 'proper noun',
+  'nachname': 'proper noun', 'gradpartikel': 'particle', 'modalpartikel': 'particle', 'negationspartikel': 'particle', 'antwortpartikel': 'particle' };
+async function dePos(word) {
+  const variants = [...new Set([word, word.charAt(0).toUpperCase() + word.slice(1), word.toLowerCase()])];
+  for (const v of variants) {
+    try {
+      const j = await getJson(
+        `https://de.wiktionary.org/w/api.php?action=parse&page=${encodeURIComponent(v)}&prop=wikitext&format=json&formatversion=2&redirects=1`
+      );
+      const wt = j.parse?.wikitext || '';
+      const start = wt.indexOf('({{Sprache|Deutsch}})');
+      if (start < 0) continue;
+      let sec = wt.slice(start);
+      const next = sec.search(/\n== [^=\n]*\(\{\{Sprache\|(?!Deutsch)/);
+      if (next > 0) sec = sec.slice(0, next);
+      const out = [];
+      for (const m of sec.matchAll(/\{\{Wortart\|([^|}]+)/g)) {
+        const key = DE_POS[m[1].trim().toLowerCase()];
+        if (key && !out.includes(key)) out.push(key);
+      }
+      if (out.length) return out;
+    } catch {}
+  }
+  return [];
+}
+
 async function deAntonyms(word) {
   const variants = [...new Set([word, word.charAt(0).toUpperCase() + word.slice(1), word.toLowerCase()])];
   for (const v of variants) {
@@ -208,6 +241,7 @@ async function run(raw, forcedLang, post, light = false) {
   if (lang === 'de') {
     post({ k: 'head', word: text, lang, fa: first });
     tasks.push(gtx(text, 'de', 'en').then((en) => post({ k: 'en', en })));
+    tasks.push(dePos(text).then((items) => post({ k: 'pos', items })).catch(() => {}));
     if (s.showSyn) {
       tasks.push(deSynonyms(text).then((items) => postList(post, 'syn', items, 'de', s)).catch(() => post({ k: 'syns', items: [] })));
     }
@@ -332,11 +366,15 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onConnect) {
   chrome.storage.onChanged.addListener(() => cache.clear());
 
   // Toolbar icon = on/off switch.
-  const setBadge = (on) => {
-    chrome.action.setBadgeText({ text: on ? '' : 'OFF' });
+  const setBadge = async (on) => {
+    const { uiLang } = await chrome.storage.local.get('uiLang');
+    const tt = (s) => (globalThis.SBI18N ? SBI18N.t(s, uiLang) : s);
+    chrome.action.setBadgeText({ text: on ? '' : tt('OFF') });
     chrome.action.setBadgeBackgroundColor({ color: '#6b7280' });
+    chrome.action.setTitle({ title: tt('SyncBrain Words (click to turn on/off)') });
   };
   const refreshBadge = async () => setBadge((await chrome.storage.local.get('enabled')).enabled !== false);
+  chrome.storage.onChanged.addListener((c) => { if (c.uiLang) refreshBadge(); });
   chrome.runtime.onStartup.addListener(refreshBadge);
   chrome.runtime.onInstalled.addListener(refreshBadge);
   chrome.action.onClicked.addListener(async () => {

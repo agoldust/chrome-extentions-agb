@@ -14,11 +14,9 @@
     'Animation': { fa: 'انیمیشن', de: 'Animation' },
     'About': { fa: 'درباره', de: 'Info' },
     'English words': { fa: 'لغت‌های انگلیسی', de: 'Englische Wörter' },
-    'German words (Deutsch)': { fa: 'لغت‌های آلمانی (Deutsch)', de: 'Deutsche Wörter (Deutsch)' },
-    'Synonyms (مترادف)': { fa: 'مترادف‌ها (Synonyms)', de: 'Synonyme (مترادف)' },
-    'Antonyms (متضاد)': { fa: 'متضادها (Antonyms)', de: 'Antonyme (متضاد)' },
+    'German words': { fa: 'لغت‌های آلمانی', de: 'Deutsche Wörter' },
     'Click a word to translate it (no need to select it first)': { fa: 'با کلیک روی یک کلمه ترجمه شود (نیازی به انتخاب کردنش نیست)', de: 'Wort anklicken, um es zu übersetzen (ohne es vorher zu markieren)' },
-    'Persian meanings (فارسی)': { fa: 'معنی‌های فارسی', de: 'Persische Bedeutungen (فارسی)' },
+    'Persian meanings': { fa: 'معنی‌های فارسی', de: 'Persische Bedeutungen' },
     'English meanings': { fa: 'معنی‌های انگلیسی', de: 'Englische Bedeutungen' },
     'Sentence under the mouse (orange, with a bracket under it)': { fa: 'جمله‌ی زیر موس (نارنجی، با یک براکت زیرش)', de: 'Satz unter der Maus (orange, mit einer Klammer darunter)' },
     'Translation line at the bottom of the page for the sentence under the mouse and the text you select (uses the Persian / English switches)': { fa: 'خط ترجمه پایین صفحه برای جمله‌ی زیر موس و متنی که انتخاب می‌کنی (از کلیدهای فارسی / انگلیسی پیروی می‌کند)', de: 'Übersetzungszeile am Seitenende für den Satz unter der Maus und den markierten Text (nutzt die Schalter Persisch / Englisch)' },
@@ -71,6 +69,14 @@
     'Normal': { fa: 'معمولی', de: 'Normal' }, 'Medium': { fa: 'متوسط', de: 'Mittel' }, 'Semi-bold': { fa: 'نیمه‌ضخیم', de: 'Halbfett' }, 'Bold': { fa: 'ضخیم', de: 'Fett' },
     'System default': { fa: 'پیش‌فرض سیستم', de: 'Systemstandard' },
     // ---- pop-up card ----
+    // ---- word types ----
+    'noun': { fa: 'اسم', de: 'Substantiv' }, 'verb': { fa: 'فعل', de: 'Verb' }, 'adjective': { fa: 'صفت', de: 'Adjektiv' },
+    'adverb': { fa: 'قید', de: 'Adverb' }, 'preposition': { fa: 'حرف اضافه', de: 'Präposition' }, 'conjunction': { fa: 'حرف ربط', de: 'Konjunktion' },
+    'pronoun': { fa: 'ضمیر', de: 'Pronomen' }, 'interjection': { fa: 'حرف ندا', de: 'Interjektion' }, 'article': { fa: 'حرف تعریف', de: 'Artikel' },
+    'particle': { fa: 'ادات', de: 'Partikel' }, 'numeral': { fa: 'عدد', de: 'Numerale' }, 'participle': { fa: 'اسم مفعول / وجهی', de: 'Partizip' },
+    'proper noun': { fa: 'اسم خاص', de: 'Eigenname' }, 'abbreviation': { fa: 'مخفف', de: 'Abkürzung' }, 'determiner': { fa: 'تعیین‌کننده', de: 'Determinativ' },
+    'exclamation': { fa: 'حرف ندا', de: 'Interjektion' }, 'phrase': { fa: 'عبارت', de: 'Wortgruppe' }, 'prefix': { fa: 'پیشوند', de: 'Präfix' }, 'suffix': { fa: 'پسوند', de: 'Suffix' },
+
     'Pronounce (human recording when available)': { fa: 'تلفظ (در صورت وجود، با صدای انسان)', de: 'Aussprechen (wenn möglich mit Sprecheraufnahme)' },
     'Pronounce': { fa: 'تلفظ', de: 'Aussprechen' },
     'Search as main word ↗': { fa: 'جستجو به‌عنوان کلمه‌ی اصلی ↗', de: 'Als Hauptwort suchen ↗' },
@@ -84,6 +90,8 @@
     'Antonyms': { fa: 'متضادها', de: 'Antonyme' },
     'English lookups are turned off in Settings (right-click the icon, then Options).': { fa: 'جستجوی انگلیسی در تنظیمات خاموش است (روی آیکون راست‌کلیک کن، بعد Options).', de: 'Englische Abfragen sind in den Einstellungen ausgeschaltet (Rechtsklick auf das Symbol, dann Optionen).' },
     'German lookups are turned off in Settings (right-click the icon, then Options).': { fa: 'جستجوی آلمانی در تنظیمات خاموش است (روی آیکون راست‌کلیک کن، بعد Options).', de: 'Deutsche Abfragen sind in den Einstellungen ausgeschaltet (Rechtsklick auf das Symbol, dann Optionen).' },
+    'OFF': { fa: 'خاموش', de: 'AUS' },
+    'SyncBrain Words (click to turn on/off)': { fa: 'SyncBrain Words (برای روشن / خاموش کردن کلیک کن)', de: 'SyncBrain Words (Klick zum Ein-/Ausschalten)' },
     'Read aloud': { fa: 'خواندن با صدا', de: 'Vorlesen' },
     'Sources:': { fa: 'منابع:', de: 'Quellen:' },
   };

@@ -76,7 +76,7 @@
       if (c.animMode || c.animMs) chrome.storage.local.get(['animMode', 'animMs']).then((r) => setAnim(r.animMode, r.animMs));
       if (c.curOp) setCursorOp(c.curOp.newValue);
       if (c.lineStyle) setLineStyle(c.lineStyle.newValue);
-      if (c.uiLang) { uiLang = ['en', 'fa', 'de'].includes(c.uiLang.newValue) ? c.uiLang.newValue : 'en'; if (host) { els.spk.title = t('Pronounce (human recording when available)'); els.gear.title = t('Settings'); } }
+      if (c.uiLang) { uiLang = ['en', 'fa', 'de'].includes(c.uiLang.newValue) ? c.uiLang.newValue : 'en'; rebuildUi(); }
       if (c.hlOp) { hlOp = Math.max(0.1, Math.min(2, Number(c.hlOp.newValue) / 100 || 1)); rebuildHL(); paintHL(); }
       if (c.lineTr) { lineTr = c.lineTr.newValue !== false; lineHide(); linePin(); }
       if (c.hlPin) { hlPin = c.hlPin.newValue !== false; if (!hlPin) setHL('slb-pin', null); }
@@ -109,6 +109,9 @@
       padding: 4px 6px 4px 8px; margin: -4px -4px 8px; }
     .wordrow { display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center; }
     .wordrow .word { flex: 0 1 auto; text-align: center; }
+    .posrow { display: flex; justify-content: center; flex-wrap: wrap; gap: 5px; margin-top: 3px; }
+    .posrow:empty { display: none; }
+    .posrow span { font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; color: #4338ca; background: #eef2ff; border: 1px solid #c7d2fe; }
     .mrow { display: flex; align-items: flex-start; gap: 14px; margin-top: 6px; }
     .mrow > * { flex: 1 1 0; min-width: 0; margin-top: 0; min-height: 0; }
     .mrow .enline { text-align: left; direction: ltr; }
@@ -201,6 +204,7 @@
     @media (prefers-color-scheme: dark) {
       .panel { background: #1e293b; color: #f1f5f9; border-color: #334155; }
       .head { background: #0f172a; border-color: #334155; }
+      .posrow span { color: #c7d2fe; background: #1e1b4b; border-color: #3730a3; }
       .sec { background: #172033; border-color: #334155; }
       .panel.sentence .head { background: color-mix(in srgb, var(--sc, #facc15) 28%, #0f172a); }
       .chips { background: #0f172a; } .icon:hover { background: #0f172a; }
@@ -235,6 +239,21 @@
   // interface language of the card (Settings): English, Persian or German
   let uiLang = 'en';
   const t = (str) => (globalThis.SBI18N ? SBI18N.t(str, uiLang) : str);
+  // The interface language changed: throw the card and the translation line away and build them again, so that every text
+  // (titles, headings, messages, tooltips) is in the new language. The selected text and the hovered sentence are kept.
+  function rebuildUi() {
+    try { closePanel(); } catch {}
+    if (host) { host.remove(); host = null; root = null; panel = null; for (const k of Object.keys(els)) delete els[k]; }
+    if (lineHost) {
+      lineHost.remove();
+      lineHost = null;
+      lineEl = null;
+      lineOrderTop = null;
+      for (const k of Object.keys(lineRows)) delete lineRows[k];
+      lineMem.clear();
+      linePin();
+    }
+  }
   // Pages that re-render (single-page apps) can throw our elements out of the DOM: put them back and into the top layer again.
   // raise: also move it to the top of the top layer, above anything another extension opened there after us.
   function keepAttached(el, parent, raise) {
@@ -267,6 +286,7 @@
     logo.addEventListener('error', () => logo.remove());
     els.word = h('span', 'word');
     els.phon = h('span', 'phon');
+    els.pos = h('div', 'posrow'); // word types (noun, verb, adverb ...) of the looked-up word
     els.chips = h('span', 'chips');
     for (const l of ['en', 'de']) {
       const b = h('button', 'chip', l.toUpperCase());
@@ -316,7 +336,7 @@
     secSyn.append(els.synh, els.syns);
     const secAnt = h('div', 'sec');
     secAnt.append(els.anth, els.ants);
-    panel.append(head, bar, mrow, els.faAlts, els.tr, els.defs, secSyn, secAnt, els.ai, els.foot);
+    panel.append(head, bar, els.pos, mrow, els.faAlts, els.tr, els.defs, secSyn, secAnt, els.ai, els.foot);
     const NS = 'http://www.w3.org/2000/svg';
     els.svg = document.createElementNS(NS, 'svg');
     els.svg.setAttribute('class', 'wire');
@@ -530,6 +550,7 @@
     els.word.textContent = text;
     els.word.classList.toggle('long', text.length > 30);
     els.phon.textContent = '';
+    els.pos.textContent = '';
     els.fa.textContent = '\u00a0';
     els.fa.className = 'fa sk';
     els.ld.classList.add('on');
@@ -690,7 +711,7 @@
       listEl.append(h('div', 'muted', emptyMsg));
       return;
     }
-    headEl.append(h('span', null, uiLang === 'en' ? labelEn : t(labelEn)), h('span', null, uiLang === 'fa' ? labelEn : labelFa));
+    headEl.append(h('span', null, t(labelEn))); // one language only: the interface language
     const german = state.resLang === 'de';
     for (const s of items) {
       const item = h('div', 'item');
@@ -722,6 +743,17 @@
     });
   }
 
+  // word types as small chips under the word, in the interface language
+  function showPos(list) {
+    els.pos.textContent = '';
+    const seen = new Set();
+    for (const p of list || []) {
+      const key = String(p || '').toLowerCase().trim();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      els.pos.append(h('span', null, t(key)));
+    }
+  }
   function apply(m) {
     switch (m.k) {
       case 'head':
@@ -774,8 +806,12 @@
         line.append(h('b', null, m.code.toUpperCase()), document.createTextNode(m.text || '—'));
         break;
       }
+      case 'pos':
+        showPos(m.items);
+        break;
       case 'defs':
         els.phon.textContent = m.phonetic || '';
+        showPos(m.meanings.map((x) => x.pos));
         state.audio = m.audio || '';
         els.defs.textContent = '';
         for (const mean of m.meanings) {

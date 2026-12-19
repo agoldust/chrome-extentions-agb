@@ -2,6 +2,12 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.82
+The card shows the word type (noun, verb, adjective, adverb, preposition ...) as small chips under the word, in the interface language. English: from the dictionary data; German: from the German Wiktionary (Wortart). A word with several types shows all of them.
+
+## 1.3.81
+Everything follows the interface language: (1) changing the language now rebuilds the card and the translation line at once, so no text of the old language (for example the Persian note about synonyms) stays on screen; (2) the Synonyms / Antonyms headings show only the interface language, no second Persian label; (3) the Settings switches no longer carry Persian/German words in brackets; (4) the toolbar badge (OFF) and the icon tooltip are translated too.
+
 ## 1.3.80
 Offscreen audio: the stop function is renamed so it no longer replaces the browser's own window.stop().
 

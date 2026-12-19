@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.67
+The bottom line chooses its place only after the pop-up card has its final size: it waits until the data has loaded and the card's size animation is over (at least half a second after the last change), then decides from the card's final position.
+
 ## 1.3.66
 The bottom line waits half a second before it changes place (left, right, top or back to the bottom); then it decides where to go from the card's latest position.
 

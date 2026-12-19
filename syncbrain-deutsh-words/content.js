@@ -957,7 +957,17 @@
   function lineAvoid(bottom, left, right) {
     lineCard = bottom == null ? null : { bottom, left, right };
     clearTimeout(lineAvoidT);
-    lineAvoidT = setTimeout(lineAvoidNow, 500);
+    lineAvoidTries = 0;
+    lineAvoidT = setTimeout(lineAvoidWait, Math.max(500, animMs + 100));
+  }
+  // first the card must have its final size (data loaded, size animation over); only then the line picks its place
+  let lineAvoidTries = 0;
+  function lineAvoidWait() {
+    if (lineCard && els.ld && els.ld.classList.contains('on') && ++lineAvoidTries < 20) {
+      lineAvoidT = setTimeout(lineAvoidWait, 150);
+      return;
+    }
+    lineAvoidNow();
   }
   function lineAvoidNow() {
     if (!lineHost) return;

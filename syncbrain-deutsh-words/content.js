@@ -959,8 +959,12 @@
     const W = window.innerWidth;
     let mode = 'bottom';
     if (lineCard && lineCard.bottom > window.innerHeight - zone) {
-      if (lineCard.left - 12 >= 260) mode = 'left';
-      else if (W - lineCard.right - 12 >= 260) mode = 'right';
+      // card in the left half -> line goes to the right of it; card in the right half -> line goes to the left of it
+      const freeL = lineCard.left - 12 >= 260;
+      const freeR = W - lineCard.right - 12 >= 260;
+      const prefRight = (lineCard.left + lineCard.right) / 2 < W / 2;
+      if (prefRight ? freeR : freeL) mode = prefRight ? 'right' : 'left';
+      else if (prefRight ? freeL : freeR) mode = prefRight ? 'left' : 'right';
       else mode = 'top';
     }
     const st = lineHost.style;

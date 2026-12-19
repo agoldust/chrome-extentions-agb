@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.65
+Bottom line side: when the card is in the left half of the page the line moves to the right of it, when the card is in the right half the line moves to the left of it (the other side is only the fallback when there is no room, then the top).
+
 ## 1.3.64
 Bottom line row order: with the line at the bottom the selected/clicked text is the lowest row and the hovered sentence appears above it; with the line at the top the selected text is the top row and the hovered sentence appears below it.
 

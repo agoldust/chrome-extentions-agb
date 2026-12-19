@@ -11,6 +11,7 @@
   let sentHover = true;
   let showFa = true;
   let autoTr = true;
+  let animMs = 250;
   let hlPin = true;
   let hlWord = true;
   let hlActive = true;
@@ -26,10 +27,16 @@
     panel.classList.toggle('nofa', !showFa);
     panel.classList.toggle('noen', !showEn);
   }
+  // transition speed: fast / normal / custom (milliseconds), from Settings
+  function setAnim(mode, ms) {
+    animMs = mode === 'fast' ? 120 : mode === 'custom' ? Math.max(0, Math.min(2000, Number(ms) || 0)) : 250;
+    hlStep = animMs < 17 ? 1 : Math.min(1, 33.4 / animMs);
+    for (const el of [host, hbHost]) if (el) el.style.setProperty('--t', animMs + 'ms');
+  }
   const state = { trLines: {}, range: null, fx: 0, fy: 0, first: null, last: null, all: null, audio: '', text: '', lang: '', resLang: '', x: 0, my: 0, rows: [], antRows: [] };
 
   try {
-    chrome.storage.local.get(['enabled', 'sentHover', 'showFa', 'showEn', 'autoTr', 'hlPin', 'hlWord', 'hlActive']).then((r) => {
+    chrome.storage.local.get(['enabled', 'sentHover', 'showFa', 'showEn', 'autoTr', 'hlPin', 'hlWord', 'hlActive', 'animMode', 'animMs']).then((r) => {
       enabled = r.enabled !== false;
       sentHover = r.sentHover !== false;
       showFa = r.showFa !== false;
@@ -38,6 +45,7 @@
       hlPin = r.hlPin !== false;
       hlWord = r.hlWord !== false;
       hlActive = r.hlActive !== false;
+      setAnim(r.animMode, r.animMs);
       applyShow();
     });
     chrome.storage.onChanged.addListener((c) => {
@@ -52,6 +60,7 @@
       if (c.showFa) { showFa = c.showFa.newValue !== false; applyShow(); }
       if (c.showEn) { showEn = c.showEn.newValue !== false; applyShow(); }
       // each kind of highlight can be switched off in Settings; switching it off removes it at once
+      if (c.animMode || c.animMs) chrome.storage.local.get(['animMode', 'animMs']).then((r) => setAnim(r.animMode, r.animMs));
       if (c.hlPin) { hlPin = c.hlPin.newValue !== false; if (!hlPin) setHL('slb-pin', null); }
       if (c.hlWord) { hlWord = c.hlWord.newValue !== false; if (!hlWord) setHL('slb-word', null); }
       if (c.hlActive) { hlActive = c.hlActive.newValue !== false; if (!hlActive) setHL('slb-active', null); }
@@ -71,10 +80,10 @@
       background: #fff; color: #111827; border: 1px solid #e5e7eb; border-radius: 12px;
       box-shadow: 0 12px 34px rgba(15,23,42,.28);
       font: 13px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
-      direction: ltr; text-align: left; animation: pop .25s ease-out; transition: opacity .25s ease, height .25s ease, width .25s ease;
+      direction: ltr; text-align: left; animation: pop var(--t, 250ms) ease-out; transition: opacity var(--t, 250ms) ease, height var(--t, 250ms) ease, width var(--t, 250ms) ease;
     }
     .panel::-webkit-scrollbar { display: none; }
-    .panel > * { transition: opacity .13s ease; }
+    .panel > * { transition: opacity calc(var(--t, 250ms) * .52) ease; }
     .panel.swapout > * { opacity: 0; }
     .panel.out { opacity: 0; pointer-events: none; }
     @keyframes pop { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
@@ -110,9 +119,9 @@
       font-family: Vazirmatn, "Segoe UI", Tahoma, sans-serif; }
     .ren { color: #374151; }
     .panel.wide { width: max-content; min-width: 470px; max-width: min(1400px, calc(100vw - 16px)); }
-    .panel.glide { transition: opacity .25s ease, height .25s ease, width .25s ease, left .28s ease, top .28s ease; }
-    .wire.glide path { transition: d .28s ease, stroke .3s ease; }
-    .wire.glide circle { transition: cx .28s ease, cy .28s ease, fill .3s ease; }
+    .panel.glide { transition: opacity var(--t, 250ms) ease, height var(--t, 250ms) ease, width var(--t, 250ms) ease, left calc(var(--t, 250ms) * 1.12) ease, top calc(var(--t, 250ms) * 1.12) ease; }
+    .wire.glide path { transition: d calc(var(--t, 250ms) * 1.12) ease, stroke calc(var(--t, 250ms) * 1.2) ease; }
+    .wire.glide circle { transition: cx calc(var(--t, 250ms) * 1.12) ease, cy calc(var(--t, 250ms) * 1.12) ease, fill calc(var(--t, 250ms) * 1.2) ease; }
     .panel.wide .word { overflow-wrap: break-word; }
     .nofa .fa, .nofa .faalts, .nofa .rfa, .nofa .dfa, .nofa .dalts, .nofa .ex .f { display: none; }
     .noen .enline, .noen .ren, .noen .den { display: none; }
@@ -173,6 +182,7 @@
     if (host) return;
     host = document.createElement('div');
     host.style.cssText = 'all:initial;position:fixed;top:0;left:0;z-index:2147483647;';
+    host.style.setProperty('--t', animMs + 'ms');
     root = host.attachShadow({ mode: 'closed' });
     const style = h('style');
     style.textContent = CSS;
@@ -196,16 +206,18 @@
       els.chips.append(b);
     }
     els.spk = h('button', 'icon', '🔊');
+    // the speaker sits right after the title; settings and close stay on the right
     els.spk.title = 'Pronounce (human recording when available)';
     els.spk.addEventListener('click', () => speak(state.text, state.audio));
     els.gear = h('button', 'icon', '⚙');
+    els.gear.style.marginLeft = 'auto';
     els.gear.title = 'Settings';
     els.gear.addEventListener('click', () => {
       try { chrome.runtime.sendMessage({ type: 'openOptions' }); } catch {}
     });
     els.x = h('button', 'icon', '✕');
     els.x.addEventListener('click', closePanel);
-    bar.append(logo, els.word, els.phon, els.chips, els.spk, els.gear, els.x);
+    bar.append(logo, els.word, els.spk, els.phon, els.gear, els.x); // the EN/DE switch is no longer shown (language is detected)
 
     els.fa = h('div', 'fa');
     els.faAlts = h('div', 'faalts');
@@ -233,11 +245,11 @@
     els.svg.setAttribute('class', 'wire');
     els.path = document.createElementNS(NS, 'path');
     for (const [k, v] of Object.entries({ fill: 'none', stroke: '#6366f1', 'stroke-width': '1.8',
-      'stroke-linecap': 'round', 'stroke-linejoin': 'round', style: 'transition:stroke .3s ease' })) els.path.setAttribute(k, v);
+      'stroke-linecap': 'round', 'stroke-linejoin': 'round', style: 'transition:stroke calc(var(--t, 250ms) * 1.2) ease' })) els.path.setAttribute(k, v);
     els.dot = document.createElementNS(NS, 'circle');
     els.dot.setAttribute('r', '3');
     els.dot.setAttribute('fill', '#6366f1');
-    els.dot.setAttribute('style', 'transition:fill .3s ease');
+    els.dot.setAttribute('style', 'transition:fill calc(var(--t, 250ms) * 1.2) ease');
     els.svg.append(els.path, els.dot);
     root.append(style, els.svg, panel);
     document.documentElement.appendChild(host);
@@ -396,12 +408,12 @@
     // quick fade-out (about 1/4 s), then really hide
     if (panel && panel.style.display === 'block') {
       panel.classList.add('out');
-      if (els.svg) { els.svg.style.transition = 'opacity .25s ease'; els.svg.style.opacity = '0'; }
+      if (els.svg) { els.svg.style.transition = 'opacity var(--t, 250ms) ease'; els.svg.style.opacity = '0'; }
       clearTimeout(outT);
       outT = setTimeout(() => {
         if (panel) { panel.style.display = 'none'; panel.classList.remove('out'); panel.classList.remove('swapout'); panel.dataset.sized = ''; panel.style.height = ''; panel.style.width = ''; }
         if (els.svg) { els.svg.style.display = 'none'; els.svg.style.opacity = ''; els.svg.style.transition = ''; }
-      }, 260);
+      }, animMs + 15);
     }
     clearActive();
   }
@@ -443,7 +455,7 @@
       glideT = setTimeout(() => {
         panel.classList.remove('glide');
         els.svg.classList.remove('glide');
-      }, 500);
+      }, animMs * 2 + 20);
     }
     state.text = text;
     state.lang = lang || '';
@@ -474,7 +486,7 @@
     if (wasOpen) {
       // fade the old content out first (size stays), then swap the content and animate to the new size
       panel.classList.add('swapout');
-      swapT = setTimeout(go, 140);
+      swapT = setTimeout(go, Math.round(animMs * 0.55));
     } else {
       panel.classList.remove('swapout');
       go();
@@ -780,6 +792,7 @@
     'slb-active': [250, 204, 21, 0.7],
     'slb-word': [34, 197, 94, 0.45],
   };
+  let hlStep = 0.134; // alpha per frame: the highlight fade lasts about half of the animation time
   const hlAlpha = {};
   const hlRange = {};
   const hlTarget = {};
@@ -806,7 +819,7 @@
       const a = hlAlpha[n] || 0;
       const t = hlTarget[n] || 0;
       if (a === t) continue;
-      const next = a < t ? Math.min(t, a + 0.14) : Math.max(t, a - 0.14);
+      const next = a < t ? Math.min(t, a + hlStep) : Math.max(t, a - hlStep);
       hlAlpha[n] = next;
       if (next === 0) {
         globalThis.CSS.highlights.delete(n);
@@ -877,6 +890,7 @@
   // Small separate overlay with two amber brackets: one under the sentence the mouse is over ("hov") and one under
   // the sentence of the word that was clicked / selected ("pin"). So up to two sentences are highlighted at once.
   let hb = null;
+  let hbHost = null;
   function sentBracket(slot, range, dy) {
     if (!hb) {
       const hostEl = document.createElement('div');
@@ -889,10 +903,12 @@
         const path = document.createElementNS(NS, 'path');
         for (const [a, v] of Object.entries({ fill: 'none', stroke: k === 'hov' ? '#fb923c' : '#facc15', 'stroke-width': '2.2',
           'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) path.setAttribute(a, v);
-        path.setAttribute('style', 'transition:opacity .25s ease,stroke .25s ease;opacity:0;');
+        path.setAttribute('style', 'transition:opacity var(--t, 250ms) ease,stroke var(--t, 250ms) ease;opacity:0;');
         svg.append(path);
         paths[k] = path;
       }
+      hbHost = hostEl;
+      hostEl.style.setProperty('--t', animMs + 'ms');
       hostEl.attachShadow({ mode: 'closed' }).append(svg);
       document.documentElement.appendChild(hostEl);
       hb = { hostEl, svg, paths };

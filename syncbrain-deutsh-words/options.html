@@ -17,6 +17,7 @@
   .prov .info { flex: 1; min-width: 0; }
   .prov .meta { color: #6b7280; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #form { display: none; margin-top: 12px; padding: 12px; border: 1px solid #c7d2fe; border-radius: 10px; background: #f8faff; }
+  .row2 { margin-top: 8px; display: flex; gap: 14px; align-items: center; }
   .row { margin-top: 12px; display: flex; gap: 8px; }
   #msg { margin-top: 14px; min-height: 1.4em; }
 </style>
@@ -40,51 +41,24 @@
   <label class="c"><input type="checkbox" id="hlWord"> The word you clicked (green)</label>
   <label class="c"><input type="checkbox" id="hlActive"> Sentence while its meaning is shown (strong yellow, after a double-click)</label>
   <div class="hint">Double-click a word to see the meaning of its whole sentence. This works even when every highlight is off.</div>
-  <div class="hint">English antonyms come from Datamuse, German antonyms from German Wiktionary. Neither needs a key.</div>
-
-  <h2>AI providers (API keys)</h2>
-  <label class="c"><input type="checkbox" id="aiOn"> Use the selected provider: 3 example sentences (IT / office + Persian)</label>
-  <div id="list"></div>
-  <div class="row"><button id="add">+ Add API</button></div>
-
-  <div id="form">
-    <label class="t" for="preset">Preset</label>
-    <select id="preset">
-      <option value="grok">Grok (xAI)</option>
-      <option value="openai">OpenAI</option>
-      <option value="anthropic">Anthropic (Claude)</option>
-      <option value="openrouter">OpenRouter</option>
-      <option value="custom">Custom (OpenAI-compatible)</option>
+  <h2>Animation speed</h2>
+  <div class="row2">
+    <select id="animMode">
+      <option value="fast">Fast (120 ms)</option>
+      <option value="normal">Normal (250 ms)</option>
+      <option value="custom">Custom</option>
     </select>
-    <label class="t" for="name">Name</label>
-    <input type="text" id="name">
-    <label class="t" for="type">API type</label>
-    <select id="type">
-      <option value="openai">OpenAI-compatible (/chat/completions)</option>
-      <option value="anthropic">Anthropic (/v1/messages)</option>
-    </select>
-    <label class="t" for="baseUrl">Base URL</label>
-    <input type="text" id="baseUrl" placeholder="https://api.x.ai/v1">
-    <label class="t" for="key">API key</label>
-    <input type="password" id="key" placeholder="paste the key here" autocomplete="off">
-    <div class="hint">Stored only in this browser (chrome.storage.local). Never written to the extension files or to git.</div>
-    <label class="t" for="model">Model</label>
-    <input type="text" id="model">
-    <div class="hint">Model names change over time; check the provider's docs if requests fail.</div>
-    <div class="row">
-      <button id="saveProv">Save</button>
-      <button id="testProv" class="sec">Test</button>
-      <button id="cancel" class="sec">Cancel</button>
-    </div>
+    <label id="animMsWrap">Milliseconds: <input type="number" id="animMs" min="0" max="2000" step="10" value="250" style="width:90px"></label>
   </div>
+  <div class="hint">Speed of the card's fade, size change and glide, and of the highlight fades. 0 turns the animations off.</div>
+  <div class="hint">English antonyms come from Datamuse, German antonyms from German Wiktionary. Neither needs a key.</div>
 
   <h2>About &amp; sources</h2>
   <div class="hint">SyncBrain Words uses: Datamuse (English synonyms and antonyms), Free Dictionary API (English definitions and recordings),
-  OpenThesaurus (German synonyms), German Wiktionary (German antonyms), Google Translate (Persian / English / German translations and voice), and the AI provider you add above (optional).
+  OpenThesaurus (German synonyms), German Wiktionary (German antonyms), Google Translate (Persian / English / German translations and voice).
   Hover the logo line at the bottom of the card to see which sources were used for the current word.</div>
 
   <div id="msg"></div>
-  <script src="ai.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

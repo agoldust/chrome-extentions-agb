@@ -23,11 +23,10 @@ Click a word on any page, or select it, and a small card appears next to it:
 - Speaker buttons for pronunciation
 - Click any synonym to see its own meaning
 - Double-click a word to translate its whole sentence
-- Optional: three example sentences from an AI provider of your choice (your own API key, off by default)
 
-Highlights show which sentence a word belongs to, and a bracket links the card to the word. Every feature can be switched on or off in Settings: Persian meanings, English meanings, synonyms, antonyms, click-to-translate, and each highlight.
+Highlights show which sentence a word belongs to, and a bracket links the card to the word. Every feature can be switched on or off in Settings: Persian meanings, English meanings, synonyms, antonyms, click-to-translate, each highlight, and the animation speed.
 
-Privacy: the extension has no server and no analytics. Only the word or sentence you look up is sent to the dictionary and translation services listed in the privacy policy. Settings and API keys stay in your browser.
+Privacy: the extension has no server and no analytics. Only the word or sentence you look up is sent to the dictionary and translation services listed in the privacy policy. Settings stay in your browser.
 
 ## Single purpose (Privacy tab)
 Show synonyms, antonyms and Persian/English translations for a word or sentence that the user selects or clicks on a web page.
@@ -35,7 +34,7 @@ Show synonyms, antonyms and Persian/English translations for a word or sentence 
 ## Permission justifications (Privacy tab)
 | Permission | Justification |
 |---|---|
-| storage | Saves the user's settings and optional API keys in the browser. |
+| storage | Saves the user's settings in the browser. |
 | offscreen | Plays pronunciation audio from an offscreen document, because service workers cannot play audio. |
 | Content script on all URLs (all frames) | The user can select or click a word on any site, including pages inside frames. The script reads only the selected word or clicked word/sentence and draws the card. |
 | api.datamuse.com | English synonyms and antonyms for the looked-up word. |
@@ -43,12 +42,10 @@ Show synonyms, antonyms and Persian/English translations for a word or sentence 
 | www.openthesaurus.de | German synonyms for the looked-up word. |
 | de.wiktionary.org | German antonyms for the looked-up word. |
 | translate.googleapis.com, translate.google.com | Persian/English translation and pronunciation audio for the looked-up text. |
-| api.x.ai | Optional example sentences if the user chooses the xAI provider and enters a key. |
-| Optional host permissions (https://*/*, http://localhost/*, http://127.0.0.1/*) | Requested at runtime only when the user saves a custom AI provider address, so the extension can contact exactly that address. |
 
 ## Data usage declarations (Privacy tab)
 - Remote code: No.
-- Data collected: the text the user selects/clicks (website content) and, only if the AI feature is on, an API key typed by the user (authentication information, stored locally).
+- Data collected: only the text the user selects/clicks (website content), sent to the dictionary/translation services to get the result. Nothing is stored remotely.
 - Not sold, not used for unrelated purposes, not used for creditworthiness or lending.
 - Tick the three certifications (no sale; no unrelated use; no creditworthiness use).
 - Privacy policy URL: <host PRIVACY_POLICY.md as a web page, e.g. on goldoust.de, then paste the URL here>
@@ -66,6 +63,5 @@ Show synonyms, antonyms and Persian/English translations for a word or sentence 
 
 ## Pre-submission checklist
 - [ ] Test in real Chrome: select, click, double-click, glide, fades, audio, all toggles
-- [ ] Decide whether `api.x.ai` should stay as a fixed host permission (it is also reachable as a custom provider via optional permissions)
 - [ ] Build the ZIP with `store-listing/build-zip.sh` (excludes `.git`, `API Key.txt`, `store-listing/`)
 - [ ] Open the ZIP and confirm there is no key file inside

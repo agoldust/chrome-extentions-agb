@@ -1,6 +1,4 @@
 // SyncBrain Words - service worker.
-if (typeof importScripts === 'function') importScripts('ai.js');
-else globalThis.aiChat = require('./ai.js').aiChat;
 // Streams results to the page in small pieces so the card fills in progressively.
 
 const TIMEOUT_MS = 8000;
@@ -113,7 +111,6 @@ async function deSynonyms(word) {
 
 const DEFAULTS = {
   langEn: true, langDe: true, showSyn: true, showAnt: true, showFa: true, showEn: true,
-  aiOn: undefined, providers: [], activeProvider: '',
 };
 async function getSettings() {
   if (typeof chrome === 'undefined' || !chrome.storage) return { ...DEFAULTS };
@@ -175,41 +172,9 @@ async function postList(post, key, items, sl, s = {}) {
   }
 }
 
-function activeProvider(s) {
-  let p = (s.providers || []).find((x) => x.id === s.activeProvider) || (s.providers || [])[0];
-  if (!p && s.grokKey) {
-    // settings saved by version 1.1
-    p = { name: 'Grok', type: 'openai', baseUrl: 'https://api.x.ai/v1', key: s.grokKey, model: s.grokModel || 'grok-4.7' };
-  }
-  return p && p.key ? p : null;
-}
-
-// Optional AI provider (added in Settings): example sentences.
-// Keys live only in chrome.storage.local.
-async function aiExamples(word, lang, post, prov, wantAnts) {
-  post({ k: 'aipending' });
-  try {
-    const user =
-      `Word (${lang === 'de' ? 'German' : 'English'}): "${word}". Give 3 short, simple example sentences ` +
-      'in that same language, using IT / programming / office contexts, each with a Persian translation.' +
-      (wantAnts ? ' Also give up to 6 antonyms (opposites) of the word in that language, base forms; empty list if none.' : '') +
-      ' JSON only: {"examples":[{"s":"...","fa":"..."}]' + (wantAnts ? ',"antonyms":["..."]' : '') + '}';
-    const txt = await aiChat(prov, 'You are a concise language tutor. Reply with JSON only, no markdown.', user);
-    const obj = JSON.parse(txt.match(/\{[\s\S]*\}/)[0]);
-    post({ k: 'ai', by: prov.name, examples: (obj.examples || []).slice(0, 3) });
-    if (wantAnts) {
-      const items = (obj.antonyms || []).slice(0, 6).map((w) => ({ word: String(w), pos: '', def: '', related: false }));
-      await postList(post, 'ant', items, 'de', s);
-    }
-  } catch (e) {
-    post({ k: 'aierr', message: String((e && e.message) || e) });
-    if (wantAnts) post({ k: 'ants', items: [], note: 'The AI request failed, so no antonyms.' });
-  }
-}
-
 async function run(raw, forcedLang, post, light = false) {
   const s = await getSettings();
-  if (light) Object.assign(s, { showSyn: false, showAnt: false, aiOn: false, grokOn: false, langEn: true, langDe: true });
+  if (light) Object.assign(s, { showSyn: false, showAnt: false, langEn: true, langDe: true });
   const text = raw.replace(/\s+/g, ' ').trim();
   const single = /^[\p{L}][\p{L}'’-]*$/u.test(text);
   let forced = forcedLang || '';
@@ -239,7 +204,6 @@ async function run(raw, forcedLang, post, light = false) {
     return;
   }
 
-  const prov = (s.aiOn ?? s.grokOn) ? activeProvider(s) : null;
   const tasks = [];
   if (lang === 'de') {
     post({ k: 'head', word: text, lang, fa: first });
@@ -250,14 +214,12 @@ async function run(raw, forcedLang, post, light = false) {
     if (s.showAnt) {
       tasks.push(deAntonyms(text).then((items) => postList(post, 'ant', items, 'de', s)).catch(() => post({ k: 'ants', items: [] })));
     }
-    if (prov) tasks.push(aiExamples(text, 'de', post, prov, false));
   } else {
     const word = text.toLowerCase();
     post({ k: 'head', word, lang, fa: first });
     tasks.push(dictionary(word).then((d) => post({ k: 'defs', phonetic: d.phonetic, meanings: d.meanings, audio: d.audio })));
     if (s.showSyn) tasks.push(enSynonyms(word).then((items) => postList(post, 'syn', items, 'en', s)));
     if (s.showAnt) tasks.push(enAntonyms(word).then((items) => postList(post, 'ant', items, 'en', s)).catch(() => post({ k: 'ants', items: [] })));
-    if (prov) tasks.push(aiExamples(word, 'en', post, prov, false));
   }
   await Promise.allSettled(tasks);
   post({ k: 'done' });

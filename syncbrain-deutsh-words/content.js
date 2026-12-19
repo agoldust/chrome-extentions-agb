@@ -430,7 +430,7 @@
     panel.style.left = p.left + 'px';
     panel.style.top = p.top + 'px';
     drawLink(p.side, p.left, tw, p.top, th);
-    lineAvoid(p.top + th, p.left, p.left + tw);
+    lineAvoid(p.top + th, p.left, p.left + tw, p.top);
   }
 
   function dropDetails() {
@@ -945,7 +945,7 @@
     lineHost.style.setProperty('--t', animMs + 'ms');
     (document.body || document.documentElement).append(lineHost);
     topLayer(lineHost);
-    lineAvoid(lineCard && lineCard.bottom, lineCard && lineCard.left, lineCard && lineCard.right);
+    lineAvoid(lineCard && lineCard.bottom, lineCard && lineCard.left, lineCard && lineCard.right, lineCard && lineCard.top);
   }
   // When the pop-up card reaches down into the area of the bottom translation line, the line steps aside: to the free space on
   // the left of the card (or on its right) so both stay where they are; only when neither side has room (at least 260 px)
@@ -958,9 +958,9 @@
   let lineAvoidT = 0;
   let lineAvoidKey = '';
   let lineAvoidTries = 0;
-  const lineCardKey = () => (lineCard ? [lineCard.bottom, lineCard.left, lineCard.right].map(Math.round).join() : '');
-  function lineAvoid(bottom, left, right) {
-    lineCard = bottom == null ? null : { bottom, left, right };
+  const lineCardKey = () => (lineCard ? [lineCard.bottom, lineCard.left, lineCard.right, lineCard.top].map(Math.round).join() : '');
+  function lineAvoid(bottom, left, right, top) {
+    lineCard = bottom == null ? null : { bottom, left, right, top };
     if (lineAvoidT) return;
     lineAvoidKey = lineCardKey();
     lineAvoidTries = 0;
@@ -979,10 +979,21 @@
   }
   function lineAvoidNow() {
     if (!lineHost) return;
-    const zone = (lineEl ? lineEl.offsetHeight : 40) + 24;
     const W = window.innerWidth;
+    const H = window.innerHeight;
+    // the line stays at the bottom centre unless it would really touch the card: compare the card with the box the line
+    // would have there (its width follows the length of the text, at most 900 px)
+    let textLen = 0;
+    for (const k of ['pin', 'hov']) {
+      const r = lineRows[k];
+      if (r && !r.row.hidden) textLen = Math.max(textLen, r.fa.textContent.length, r.en.textContent.length);
+    }
+    const lw = Math.min(900, W - 24, Math.max(220, textLen * 8 + 60));
+    const lh = lineEl ? Math.max(lineEl.offsetHeight, 40) : 60;
+    const box = { l: (W - lw) / 2 - 8, r: (W + lw) / 2 + 8, t: H - 10 - lh - 8, b: H };
+    const hits = !!lineCard && lineCard.left < box.r && lineCard.right > box.l && lineCard.top < box.b && lineCard.bottom > box.t;
     let mode = 'bottom';
-    if (lineCard && lineCard.bottom > window.innerHeight - zone) {
+    if (hits) {
       // card in the left half -> line goes to the right of it; card in the right half -> line goes to the left of it
       const freeL = lineCard.left - 12 >= 260;
       const freeR = W - lineCard.right - 12 >= 260;
@@ -1021,6 +1032,7 @@
     if (!lineEl) return;
     const any = Object.values(lineRows).some((s) => !s.row.hidden);
     lineEl.classList.toggle('on', any);
+    if (lineCard) lineAvoid(lineCard.bottom, lineCard.left, lineCard.right, lineCard.top); // text appeared/changed: check again
   }
   let hovWant = '';
   function lineSet(slot, text) {

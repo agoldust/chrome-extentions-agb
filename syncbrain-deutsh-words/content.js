@@ -163,6 +163,10 @@
     return n;
   }
 
+  // after the extension is reloaded, an old page's script loses chrome.runtime: don't let that break the card
+  function safeUrl(p) {
+    try { return chrome.runtime.getURL(p); } catch { return ''; }
+  }
   function ensureUi() {
     if (host) return;
     host = document.createElement('div');
@@ -175,7 +179,7 @@
 
     const bar = h('div', 'bar');
     const logo = h('img', 'logo');
-    logo.src = chrome.runtime.getURL('icons/icon48.png');
+    logo.src = safeUrl('icons/icon48.png');
     logo.title = 'SyncBrain Words';
     logo.alt = '';
     logo.addEventListener('error', () => logo.remove());
@@ -214,7 +218,7 @@
     els.foot = h('div', 'foot');
     const brand = h('div', 'brand');
     const bi = h('img');
-    bi.src = chrome.runtime.getURL('icons/icon48.png');
+    bi.src = safeUrl('icons/icon48.png');
     bi.alt = '';
     bi.addEventListener('error', () => bi.remove());
     let ver = '';

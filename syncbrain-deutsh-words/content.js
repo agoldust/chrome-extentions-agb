@@ -1566,10 +1566,29 @@
     // collect its text nodes
     const parts = [];
     let text = '';
-    const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT, {
-      acceptNode: (n) => (n.parentElement && n.parentElement.closest('script,style,noscript') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    // A line break (<br>) or a different block element (nested div/li/p, table cell...) ends a sentence even without a full stop:
+    // a "\n" is put into the collected text there, so two lines/cells are never joined into one sentence.
+    const blockOf = (n) => {
+      let e = n.parentElement;
+      while (e && e !== block) {
+        const d = getComputedStyle(e).display;
+        if (d !== 'inline' && d !== 'contents' && d !== 'ruby') return e;
+        e = e.parentElement;
+      }
+      return block;
+    };
+    const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
+      acceptNode: (n) => {
+        if (n.nodeType === 1) return n.tagName === 'BR' ? NodeFilter.FILTER_ACCEPT : /^(SCRIPT|STYLE|NOSCRIPT)$/.test(n.tagName) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP;
+        return n.parentElement && n.parentElement.closest('script,style,noscript') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      },
     });
+    let lastBlock = null;
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (n.nodeType === 1) { text += '\n'; continue; }
+      const bo = blockOf(n);
+      if (lastBlock && bo !== lastBlock && n.data.trim() && !text.endsWith('\n')) text += '\n';
+      if (n.data.trim()) lastBlock = bo;
       parts.push({ node: n, start: text.length, end: text.length + n.data.length });
       text += n.data;
       if (text.length > 5000) break;
@@ -1595,8 +1614,13 @@
     if (!s) return null;
     const lead = s.segment.length - s.segment.trimStart().length;
     const trail = s.segment.length - s.segment.trimEnd().length;
-    const a = s.index + lead;
-    const b = s.index + s.segment.length - trail;
+    let a = s.index + lead;
+    let b = s.index + s.segment.length - trail;
+    // never across a line break / block boundary
+    const nl0 = useText.lastIndexOf('\n', idx) + 1;
+    const nl1 = useText.indexOf('\n', idx);
+    a = Math.max(a, nl0);
+    if (nl1 >= 0) b = Math.min(b, nl1);
     if (b <= a) return null;
     const clean = useText.slice(a, b).replace(/\s+/g, ' ').trim();
     if (clean.length < 4 || clean.length > MAX_SENT || !LATIN.test(clean) || clean.split(' ').length < 2) return null;

@@ -673,7 +673,8 @@
       const sheet = new CSSStyleSheet();
       sheet.replaceSync(
         '::highlight(slb-hover){background-color:rgba(250,204,21,.4);}' +
-          '::highlight(slb-active){background-color:rgba(250,204,21,.7);}'
+          '::highlight(slb-active){background-color:rgba(250,204,21,.7);}' +
+          '::highlight(slb-word){background-color:rgba(34,197,94,.45);}'
       );
       document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
     } catch {}
@@ -681,7 +682,11 @@
 
   function setHL(name, range) {
     if (!hasHL) return;
-    if (range) globalThis.CSS.highlights.set(name, new Highlight(range));
+    if (range) {
+      const hl = new Highlight(range);
+      hl.priority = name === 'slb-word' ? 2 : name === 'slb-active' ? 1 : 0;
+      globalThis.CSS.highlights.set(name, hl);
+    }
     else globalThis.CSS.highlights.delete(name);
   }
   // Small separate overlay: an amber bracket under the sentence that is highlighted (no card needed yet).
@@ -719,6 +724,7 @@
   }
   function clearActive() {
     setHL('slb-active', null);
+    setHL('slb-word', null);
   }
 
   function caretAt(x, y) {
@@ -819,7 +825,8 @@
   function updateHover() {
     moveTimer = 0;
     if (!lastMove || !enabled || !sentHover || !hasHL) return;
-    if (panel && panel.style.display === 'block') {
+    // while an auto-opened card is showing, the sentence stays highlighted next to the word
+    if (panel && panel.style.display === 'block' && !state.auto) {
       clearHover();
       return;
     }
@@ -842,6 +849,7 @@
     'mousemove',
     (e) => {
       if (!enabled || !sentHover || !hasHL) return;
+      if (host && e.composedPath().includes(host) && state.auto && panel && panel.style.display === 'block') return;
       if (e.buttons || (host && e.composedPath().includes(host))) {
         clearHover();
         return;
@@ -914,12 +922,12 @@
     const w = wordAt(autoMove.x, autoMove.y);
     if (!w) return;
     if (panel && panel.style.display === 'block' && state.text === w.text) return;
-    clearHover();
     state.range = w.range;
     state.fx = autoMove.x;
     state.fy = autoMove.y;
     state.auto = true;
     lookup(w.text, '');
+    setHL('slb-word', w.range);
   }
 
   document.addEventListener(

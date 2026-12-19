@@ -130,6 +130,37 @@ async function enAntonyms(word) {
 
 // Post a word list, then its Persian (and, for German, English) meanings.
 // key: 'syn' | 'ant' -> messages syns/synfa/synen or ants/antfa/anten
+// German antonyms: the "Gegenwörter" section of German Wiktionary (free, no key).
+async function deAntonyms(word) {
+  const variants = [...new Set([word, word.charAt(0).toUpperCase() + word.slice(1), word.toLowerCase()])];
+  for (const v of variants) {
+    try {
+      const j = await getJson(
+        `https://de.wiktionary.org/w/api.php?action=parse&page=${encodeURIComponent(v)}&prop=wikitext&format=json&formatversion=2&redirects=1`
+      );
+      const wt = j.parse?.wikitext || '';
+      const start = wt.indexOf('({{Sprache|Deutsch}})');
+      if (start < 0) continue;
+      let sec = wt.slice(start);
+      const next = sec.search(/\n== [^=\n]*\(\{\{Sprache\|(?!Deutsch)/);
+      if (next > 0) sec = sec.slice(0, next);
+      const m = sec.match(/\{\{Gegenwörter\}\}\n([\s\S]*?)(?:\n\n|\n\{\{|$)/);
+      if (!m) continue;
+      const seen = new Set([word.toLowerCase()]);
+      const out = [];
+      for (const l of m[1].matchAll(/\[\[([^\]|#]+)(?:[|#][^\]]*)?\]\]/g)) {
+        const w = l[1].trim();
+        if (w && !seen.has(w.toLowerCase())) {
+          seen.add(w.toLowerCase());
+          out.push({ word: w, pos: '', def: '', related: false });
+        }
+      }
+      if (out.length) return out.slice(0, 8);
+    } catch {}
+  }
+  return [];
+}
+
 async function postList(post, key, items, sl) {
   post({ k: key + 's', items });
   if (!items.length) return;
@@ -153,7 +184,7 @@ function activeProvider(s) {
   return p && p.key ? p : null;
 }
 
-// Optional AI provider (added in Settings): example sentences, and German antonyms (OpenThesaurus has none).
+// Optional AI provider (added in Settings): example sentences.
 // Keys live only in chrome.storage.local.
 async function aiExamples(word, lang, post, prov, wantAnts) {
   post({ k: 'aipending' });
@@ -216,8 +247,10 @@ async function run(raw, forcedLang, post, light = false) {
     if (s.showSyn) {
       tasks.push(deSynonyms(text).then((items) => postList(post, 'syn', items, 'de')).catch(() => post({ k: 'syns', items: [] })));
     }
-    if (prov) tasks.push(aiExamples(text, 'de', post, prov, s.showAnt));
-    else if (s.showAnt) post({ k: 'ants', items: [], note: 'German antonyms need an AI provider: add one in Settings.' });
+    if (s.showAnt) {
+      tasks.push(deAntonyms(text).then((items) => postList(post, 'ant', items, 'de')).catch(() => post({ k: 'ants', items: [] })));
+    }
+    if (prov) tasks.push(aiExamples(text, 'de', post, prov, false));
   } else {
     const word = text.toLowerCase();
     post({ k: 'head', word, lang, fa: first });

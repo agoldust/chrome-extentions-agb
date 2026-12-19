@@ -512,7 +512,7 @@
         // sources are not printed in the card; hover the logo line at the bottom to see them
         els.brand.title =
           'Sources: ' +
-          (m.phrase ? 'Google Translate' : m.lang === 'de' ? 'OpenThesaurus, Google Translate' : 'Datamuse, Free Dictionary API, Google Translate');
+          (m.phrase ? 'Google Translate' : m.lang === 'de' ? 'OpenThesaurus, German Wiktionary, Google Translate' : 'Datamuse, Free Dictionary API, Google Translate');
         break;
       case 'en': {
         els.en.textContent = '';

@@ -1,0 +1,48 @@
+# SyncBrain Words — changelog
+
+Every change is one git commit; the commit message starts with the version and has a short description.
+
+## 1.3.38
+Card keeps its size while the next word is loading, then morphs to the new size.
+
+## 1.3.37
+Mouse over a sentence: the cursor becomes a dot and the word under it is highlighted (darker orange).
+
+## 1.3.36
+Middle-click on a word reads it aloud (German or English detected automatically). No card opens.
+
+## 1.3.35
+Speaker button sits right after the title; settings and close stay on the right.
+
+## 1.3.34
+EN/DE switch removed from the card (language is detected automatically).
+
+## 1.3.33
+AI provider feature removed (settings, `ai.js`, `api.x.ai` and optional host permissions). Only the free dictionary and translation services remain.
+
+## 1.3.32
+Settings: animation speed (Fast 120 ms, Normal 250 ms, Custom 0–2000 ms) for the card and the highlights.
+
+## 1.3.31
+Card size animates between words; the old content fades out and the new content fades in.
+
+## 1.3.30
+Card keeps working in a tab that was open while the extension was reloaded (shows "refresh the page" instead of failing silently).
+
+## 1.3.29
+Card fades in and out (about 1/4 second).
+
+## 1.3.28
+Yellow border removed from the sentence card.
+
+## 1.3.27
+Scrollbar hidden on the card; card may be taller (85% of the window).
+
+## 1.3.26
+Settings: each highlight can be switched on or off (hover sentence, clicked word's sentence, clicked word, sentence being translated).
+
+## 1.3.25
+Moving to another word in the same sentence: the sentence highlight stays, the card, bracket and wire glide to the new word.
+
+## Up to 1.3.24 (summary)
+Synonyms and antonyms (English and German) with Persian and English meanings; speaker buttons; word info panel; settings page and logo; click a word to translate; double-click for the whole sentence; sentence hover highlight with multi-line bracket; two sentences highlighted at once; fades; German antonyms from German Wiktionary.

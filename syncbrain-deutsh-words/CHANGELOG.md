@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.63
+Bottom translation line: every row now has a soft background in the same colour as its left stripe (zebra look), so the selected/clicked row and the hovered row are easy to tell apart.
+
 ## 1.3.62
 When the pop-up card reaches the area of the bottom translation line, the line first moves sideways into the free space left (or right) of the card, so both stay at the bottom; only if neither side has 260 px of room it slides to the top.
 

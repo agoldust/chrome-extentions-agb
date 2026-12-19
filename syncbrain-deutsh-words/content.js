@@ -924,7 +924,8 @@
       background: rgba(15,23,42,.92); color: #f1f5f9; font: 14px/1.5 "Segoe UI", Tahoma, system-ui, sans-serif; box-shadow: 0 6px 22px rgba(0,0,0,.3);
       opacity: 0; transform: translateY(6px); transition: opacity var(--t, 250ms) ease, transform var(--t, 250ms) ease; }
       .l.on { opacity: 1; transform: none; }
-      .r { padding: 4px 10px; border-left: 3px solid var(--c, #facc15); border-radius: 2px; margin: 3px 0; }
+      .r { padding: 4px 10px; border-left: 3px solid var(--c, #facc15); border-radius: 2px; margin: 3px 0;
+        background: color-mix(in srgb, var(--c, #facc15) 16%, transparent); transition: background-color var(--t, 250ms) ease; }
       .r[hidden] { display: none; }
       .fa { direction: rtl; text-align: right; font-family: Vazirmatn, Tahoma, "Segoe UI", sans-serif; color: #c7d2fe; }
       .en { direction: ltr; text-align: left; color: #a5f3fc; }

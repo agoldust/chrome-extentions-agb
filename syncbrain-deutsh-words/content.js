@@ -899,9 +899,7 @@
   );
   document.addEventListener('mouseleave', clearHover);
   window.addEventListener('scroll', () => { if (hov) clearHover(); }, true);
-  document.addEventListener('mousedown', (e) => {
-    if (e.button === 0) clearHover();
-  }, true);
+  // (a plain click on a word keeps the sentence highlight; dragging a selection clears it via mousemove)
 
   // Double-click: the whole sentence under the mouse is translated (instead of just the double-clicked word).
   document.addEventListener(

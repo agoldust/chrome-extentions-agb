@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.39
+Dot cursor is smaller and has a soft shadow so it is easier to see.
+
 ## 1.3.38
 Card keeps its size while the next word is loading, then morphs to the new size.
 

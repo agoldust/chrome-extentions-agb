@@ -1111,7 +1111,7 @@
   }
 
   // While the mouse is over a sentence it turns into a dot, and the word under it is highlighted too.
-  const DOT_CURSOR = 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'14\' height=\'14\'%3E%3Ccircle cx=\'7\' cy=\'7\' r=\'4\' fill=\'%23f97316\' stroke=\'white\' stroke-width=\'1.5\'/%3E%3C/svg%3E") 7 7, default';
+  const DOT_CURSOR = 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'16\' height=\'16\'%3E%3Cdefs%3E%3Cfilter id=\'b\' x=\'-50%25\' y=\'-50%25\' width=\'200%25\' height=\'200%25\'%3E%3CfeGaussianBlur stdDeviation=\'1\'/%3E%3C/filter%3E%3C/defs%3E%3Ccircle cx=\'8.6\' cy=\'9.4\' r=\'3.6\' fill=\'rgba(0,0,0,.55)\' filter=\'url(%23b)\'/%3E%3Ccircle cx=\'8\' cy=\'8\' r=\'3\' fill=\'%23f97316\' stroke=\'white\' stroke-width=\'1\'/%3E%3C/svg%3E") 8 8, default';
   let dotSheet = null;
   let dotOn = false;
   function setDotCursor(on) {

@@ -12,6 +12,7 @@
   let showFa = true;
   let autoTr = true;
   let animMs = 250;
+  let hlCols = { hover: '#fb923c', pin: '#facc15', active: '#facc15', word: '#22c55e', hword: '#f97316' };
   let hlPin = true;
   let hlWord = true;
   let hlActive = true;
@@ -36,7 +37,7 @@
   const state = { trLines: {}, range: null, fx: 0, fy: 0, first: null, last: null, all: null, audio: '', text: '', lang: '', resLang: '', x: 0, my: 0, rows: [], antRows: [] };
 
   try {
-    chrome.storage.local.get(['enabled', 'sentHover', 'showFa', 'showEn', 'autoTr', 'hlPin', 'hlWord', 'hlActive', 'animMode', 'animMs']).then((r) => {
+    chrome.storage.local.get(['enabled', 'sentHover', 'showFa', 'showEn', 'autoTr', 'hlPin', 'hlWord', 'hlActive', 'animMode', 'animMs', 'hlColors']).then((r) => {
       enabled = r.enabled !== false;
       sentHover = r.sentHover !== false;
       showFa = r.showFa !== false;
@@ -46,6 +47,7 @@
       hlWord = r.hlWord !== false;
       hlActive = r.hlActive !== false;
       setAnim(r.animMode, r.animMs);
+      setColors(r.hlColors);
       applyShow();
     });
     chrome.storage.onChanged.addListener((c) => {
@@ -60,6 +62,7 @@
       if (c.showFa) { showFa = c.showFa.newValue !== false; applyShow(); }
       if (c.showEn) { showEn = c.showEn.newValue !== false; applyShow(); }
       // each kind of highlight can be switched off in Settings; switching it off removes it at once
+      if (c.hlColors) setColors(c.hlColors.newValue);
       if (c.animMode || c.animMs) chrome.storage.local.get(['animMode', 'animMs']).then((r) => setAnim(r.animMode, r.animMs));
       if (c.hlPin) { hlPin = c.hlPin.newValue !== false; if (!hlPin) setHL('slb-pin', null); }
       if (c.hlWord) { hlWord = c.hlWord.newValue !== false; if (!hlWord) setHL('slb-word', null); }
@@ -640,7 +643,7 @@
         panel.classList.toggle('sentence', !!m.phrase);
         // the bracket always has the colour of the highlight it belongs to:
         // yellow = sentence, green = clicked word, blue = word the user selected (the browser's own selection colour)
-        const bc = m.phrase ? '#facc15' : state.auto ? '#22c55e' : '#3b82f6';
+        const bc = m.phrase ? hlCols.active : state.auto ? hlCols.word : '#3b82f6';
         els.path.setAttribute('stroke', bc);
         els.dot.setAttribute('fill', bc);
         // a whole sentence is already on the page (underlined), so the card does not repeat it
@@ -808,13 +811,28 @@
 
 
   // Highlight colours fade in and out (::highlight cannot use CSS transitions, so the alpha is animated here).
-  const HL_COLOR = {
-    'slb-hover': [251, 146, 60, 0.3],
-    'slb-pin': [250, 204, 21, 0.4],
-    'slb-active': [250, 204, 21, 0.7],
-    'slb-word': [34, 197, 94, 0.45],
-    'slb-hword': [249, 115, 22, 0.5],
-  };
+  // colours come from Settings (theme or custom); the opacity of each kind of highlight is fixed
+  const HL_ALPHA = { 'slb-hover': 0.3, 'slb-pin': 0.4, 'slb-active': 0.7, 'slb-word': 0.45, 'slb-hword': 0.5 };
+  const HL_KEY = { 'slb-hover': 'hover', 'slb-pin': 'pin', 'slb-active': 'active', 'slb-word': 'word', 'slb-hword': 'hword' };
+  const hexRgb = (hx) => [1, 3, 5].map((i) => parseInt(hx.slice(i, i + 2), 16));
+  const HL_COLOR = {};
+  function rebuildHL() {
+    for (const n of Object.keys(HL_ALPHA)) HL_COLOR[n] = [...hexRgb(hlCols[HL_KEY[n]]), HL_ALPHA[n]];
+  }
+  function setColors(obj) {
+    const next = { ...hlCols };
+    for (const k of Object.keys(next)) {
+      const v = obj && obj[k];
+      if (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)) next[k] = v;
+    }
+    hlCols = next;
+    rebuildHL();
+    paintHL();
+    if (hb) { hb.paths.hov.setAttribute('stroke', hlCols.hover); hb.paths.pin.setAttribute('stroke', hlCols.pin); }
+    dotSheet = null; // rebuilt with the new colour next time
+    if (dotOn) { dotOn = false; setDotCursor(true); }
+  }
+  rebuildHL();
   let hlStep = 0.134; // alpha per frame: the highlight fade lasts about half of the animation time
   const hlAlpha = {};
   const hlRange = {};
@@ -924,7 +942,7 @@
       const paths = {};
       for (const k of ['hov', 'pin']) {
         const path = document.createElementNS(NS, 'path');
-        for (const [a, v] of Object.entries({ fill: 'none', stroke: k === 'hov' ? '#fb923c' : '#facc15', 'stroke-width': '2.2',
+        for (const [a, v] of Object.entries({ fill: 'none', stroke: k === 'hov' ? hlCols.hover : hlCols.pin, 'stroke-width': '2.2',
           'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) path.setAttribute(a, v);
         path.setAttribute('style', 'transition:opacity var(--t, 250ms) ease,stroke var(--t, 250ms) ease;opacity:0;');
         svg.append(path);
@@ -1112,7 +1130,8 @@
   }
 
   // While the mouse is over a sentence it turns into a dot, and the word under it is highlighted too.
-  const DOT_CURSOR = 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'16\' height=\'16\'%3E%3Cdefs%3E%3Cfilter id=\'b\' x=\'-50%25\' y=\'-50%25\' width=\'200%25\' height=\'200%25\'%3E%3CfeGaussianBlur stdDeviation=\'1\'/%3E%3C/filter%3E%3C/defs%3E%3Ccircle cx=\'8.6\' cy=\'9.4\' r=\'3.6\' fill=\'rgba(0,0,0,.55)\' filter=\'url(%23b)\'/%3E%3Ccircle cx=\'8\' cy=\'8\' r=\'3\' fill=\'%23f97316\' stroke=\'white\' stroke-width=\'1\'/%3E%3C/svg%3E") 8 8, default';
+  const dotCursor = () =>
+    'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'16\' height=\'16\'%3E%3Cdefs%3E%3Cfilter id=\'b\' x=\'-50%25\' y=\'-50%25\' width=\'200%25\' height=\'200%25\'%3E%3CfeGaussianBlur stdDeviation=\'1\'/%3E%3C/filter%3E%3C/defs%3E%3Ccircle cx=\'8.6\' cy=\'9.4\' r=\'3.6\' fill=\'rgba(0,0,0,.55)\' filter=\'url(%23b)\'/%3E%3Ccircle cx=\'8\' cy=\'8\' r=\'3\' fill=\'%23' + hlCols.hword.slice(1) + '\' stroke=\'white\' stroke-width=\'1\'/%3E%3C/svg%3E") 8 8, default';
   let dotSheet = null;
   let dotOn = false;
   function setDotCursor(on) {
@@ -1120,7 +1139,7 @@
     try {
       if (!dotSheet) {
         dotSheet = new CSSStyleSheet();
-        dotSheet.replaceSync(`html, html * { cursor: ${DOT_CURSOR} !important; }`);
+        dotSheet.replaceSync(`html, html * { cursor: ${dotCursor()} !important; }`);
       }
       const rest = document.adoptedStyleSheets.filter((x) => x !== dotSheet);
       document.adoptedStyleSheets = on ? [...rest, dotSheet] : rest;

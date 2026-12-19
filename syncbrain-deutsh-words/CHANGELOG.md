@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.41
+Settings: highlight colours. Six themes (Default, Ocean, Sunset, Forest, Pastel, Neon) or custom colours for each highlight. Brackets and the dot cursor follow the colours.
+
 ## 1.3.40
 Sentence hover area is 5 px larger above the text, so the highlight does not drop away too quickly.
 

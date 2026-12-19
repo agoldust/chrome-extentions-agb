@@ -17,6 +17,8 @@
   .prov .info { flex: 1; min-width: 0; }
   .prov .meta { color: #6b7280; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #form { display: none; margin-top: 12px; padding: 12px; border: 1px solid #c7d2fe; border-radius: 10px; background: #f8faff; }
+  .sw { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; color: #374151; }
+  .sw input { width: 44px; height: 28px; padding: 0; border: 1px solid #d1d5db; border-radius: 6px; background: none; cursor: pointer; }
   .row2 { margin-top: 8px; display: flex; gap: 14px; align-items: center; }
   .row { margin-top: 12px; display: flex; gap: 8px; }
   #msg { margin-top: 14px; min-height: 1.4em; }
@@ -41,6 +43,13 @@
   <label class="c"><input type="checkbox" id="hlWord"> The word you clicked (green)</label>
   <label class="c"><input type="checkbox" id="hlActive"> Sentence while its meaning is shown (strong yellow, after a double-click)</label>
   <div class="hint">Double-click a word to see the meaning of its whole sentence. This works even when every highlight is off.</div>
+  <h2>Highlight colours</h2>
+  <div class="row2">
+    <label>Theme: <select id="hlTheme"></select></label>
+  </div>
+  <div class="row2" id="hlPickers"></div>
+  <div class="hint">Pick a theme or change any colour yourself (the theme then becomes "Custom"). Brackets and the dot cursor use the same colours.</div>
+
   <h2>Animation speed</h2>
   <div class="row2">
     <select id="animMode">

@@ -21,7 +21,8 @@
   .nav-tabs-lite a { color: #94a3b8; text-decoration: none; font-size: 13px; margin-right: 14px; }
   .lsprev { border-radius: 10px; padding: 8px; background: #475569; }
   .lsrow { padding: 4px 10px; border-left: 3px solid #facc15; border-radius: 2px; }
-  .lsgrid { display: grid; grid-template-columns: 90px 1fr 80px 120px 56px; gap: 6px; align-items: center; }
+  .lsgrid { display: grid; grid-template-columns: minmax(0, 1fr) 72px 112px 46px; gap: 6px; align-items: center; }
+  .lshead { grid-column: 1 / -1; margin-top: 4px; }
   .lshead { font-size: 13px; color: #cbd5e1; }
   .form-control-color { width: 46px; height: 30px; padding: 2px; }
   /* the milliseconds box belongs to "Custom": otherwise it fades out and cannot be reached or clicked (Bootstrap's d-flex !important beats display:none, so visibility is used) */
@@ -52,7 +53,7 @@
   </div></section>
   <section class="card mb-3"><div class="card-header fw-semibold"><span id="g-hl">Highlights</span></div><div class="card-body vstack gap-2">
 <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="sentHover"><label class="form-check-label" for="sentHover">Sentence under the mouse (orange, with a bracket under it)</label></div>
-<div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="lineTr"><label class="form-check-label" for="lineTr">Translation line at the bottom of the page for the sentence under the mouse (uses the Persian / English switches)</label></div>
+<div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="lineTr"><label class="form-check-label" for="lineTr">Translation line at the bottom of the page for the sentence under the mouse and the text you select (uses the Persian / English switches)</label></div>
 <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="hlPin"><label class="form-check-label" for="hlPin">Sentence of the word you clicked or selected (yellow)</label></div>
 <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="hlWord"><label class="form-check-label" for="hlWord">The word you clicked (green)</label></div>
 <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="hlActive"><label class="form-check-label" for="hlActive">Sentence while its meaning is shown (strong yellow, after a double-click)</label></div>
@@ -101,7 +102,7 @@
   </div></section>
   <section class="card mb-3"><div class="card-header fw-semibold"><span id="g-about">About &amp; sources</span></div><div class="card-body vstack gap-2">
     <div class="form-text">English antonyms come from Datamuse, German antonyms from German Wiktionary. Neither needs a key.</div>
-    <div class="form-text">SyncBrain Words uses: Datamuse (English synonyms and antonyms), Free Dictionary API (English definitions and recordings), OpenThesaurus (German synonyms), German Wiktionary (German antonyms), Google Translate (Persian / English / German translations and voice). Hover the logo line at the bottom of the card to see which sources were used for the current word.</div>
+    <div class="form-text">SyncBrain Words uses: Datamuse (English synonyms and antonyms), Free Dictionary API (English definitions and recordings), OpenThesaurus (German synonyms), German Wiktionary (German antonyms), Google Translate (Persian / English / German translations and voice). Hover the name at the top of the card to see which sources were used for the current word.</div>
   </div></section>
   </div>
   <div id="msg"></div>

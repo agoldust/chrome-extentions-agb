@@ -274,6 +274,23 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onConnect) {
     return true;
   });
 
+  // Cut text into pieces of at most 190 characters, at sentence ends where possible, else at commas, else at spaces.
+  function splitForTts(text) {
+    const parts = [];
+    let rest = text.replace(/\s+/g, ' ').trim();
+    while (rest.length > 190) {
+      const head = rest.slice(0, 190);
+      let cut = Math.max(head.lastIndexOf('. '), head.lastIndexOf('! '), head.lastIndexOf('? '), head.lastIndexOf('; '));
+      if (cut < 60) cut = Math.max(head.lastIndexOf(', '), head.lastIndexOf(': '));
+      if (cut < 60) cut = head.lastIndexOf(' ');
+      if (cut < 1) cut = 189;
+      parts.push(rest.slice(0, cut + 1).trim());
+      rest = rest.slice(cut + 1).trim();
+    }
+    if (rest) parts.push(rest);
+    return parts;
+  }
+
   // Pronunciation: human recording (English, Free Dictionary) -> Google Translate voice -> browser voice.
   async function ensureOffscreen() {
     try {
@@ -294,12 +311,17 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onConnect) {
       : Promise.resolve(msg.lang === 'de' ? 'de' : 'en');
     langP
       .then((lang) => {
+        const tts = (q) => `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${lang}&q=${encodeURIComponent(q)}`;
+        const text = msg.text.slice(0, 1500);
+        // Google's voice takes at most about 200 characters: longer text (a selected paragraph) is read in pieces, one after another
+        if (text.length > 190) {
+          const parts = splitForTts(text);
+          return ensureOffscreen().then(() => chrome.runtime.sendMessage({ target: 'offscreen', parts: parts.map(tts), text, lang }));
+        }
         const urls = [];
         if (msg.audio && /^https:\/\//.test(msg.audio)) urls.push(msg.audio);
-        urls.push(
-          `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${lang}&q=${encodeURIComponent(msg.text.slice(0, 200))}`
-        );
-        return ensureOffscreen().then(() => chrome.runtime.sendMessage({ target: 'offscreen', urls, text: msg.text, lang }));
+        urls.push(tts(text));
+        return ensureOffscreen().then(() => chrome.runtime.sendMessage({ target: 'offscreen', urls, text, lang }));
       })
       .then((r) => sendResponse(r))
       .catch((e) => sendResponse({ ok: false, error: String((e && e.message) || e) }));

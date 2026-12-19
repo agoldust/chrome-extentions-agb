@@ -63,7 +63,10 @@
         if (!enabled) {
           closePanel();
           clearHover();
+          selLine = '';
+          linePin();
         }
+        paintSelection();
       }
       if (c.autoTr) autoTr = c.autoTr.newValue !== false;
       if (c.showFa) { showFa = c.showFa.newValue !== false; applyShow(); }
@@ -232,11 +235,20 @@
   // interface language of the card (Settings): English, Persian or German
   let uiLang = 'en';
   const t = (str) => (globalThis.SBI18N ? SBI18N.t(str, uiLang) : str);
+  // Pages that re-render (single-page apps) can throw our elements out of the DOM: put them back and into the top layer again.
+  // raise: also move it to the top of the top layer, above anything another extension opened there after us.
+  function keepAttached(el, parent, raise) {
+    if (!el) return;
+    if (!el.isConnected) { (parent || document.documentElement).append(el); topLayer(el); return; }
+    if (raise) {
+      try { if (el.matches(':popover-open')) { el.hidePopover(); el.showPopover(); } } catch {}
+    }
+  }
   function safeUrl(p) {
     try { return chrome.runtime.getURL(p); } catch { return ''; }
   }
   function ensureUi() {
-    if (host) return;
+    if (host) { keepAttached(host); return; }
     host = document.createElement('div');
     host.style.cssText = 'all:initial;position:fixed;top:0;left:0;z-index:2147483647;';
     host.style.setProperty('--t', animMs + 'ms');
@@ -577,6 +589,7 @@
       const mine = port;
       port.onMessage.addListener((m) => { if (port === mine) apply(m); });
       port.postMessage({ text, lang: state.lang });
+      if (panel.style.display !== 'block') keepAttached(host, null, true);
       panel.style.display = 'block';
       fit();
       panel.classList.remove('swapout'); // new content fades in while the card morphs to its size
@@ -954,7 +967,7 @@
   const lineRows = {}; // slot -> { row, fa, en, text, t }
   const lineMem = new Map();
   function lineBuild() {
-    if (lineHost) return;
+    if (lineHost) { keepAttached(lineHost, document.body); return; }
     lineHost = document.createElement('div');
     lineHost.style.cssText = 'all:initial;position:fixed;left:0;right:0;bottom:0;z-index:2147483647;pointer-events:none;';
     const r = lineHost.attachShadow({ mode: 'closed' });
@@ -1312,6 +1325,7 @@
   let hb = null;
   let hbHost = null;
   function sentBracket(slot, range, dy) {
+    if (hb) keepAttached(hb.hostEl);
     if (!hb) {
       const hostEl = document.createElement('div');
       hostEl.style.cssText = 'all:initial;position:fixed;left:0;top:0;width:0;height:0;z-index:2147483647;pointer-events:none;';

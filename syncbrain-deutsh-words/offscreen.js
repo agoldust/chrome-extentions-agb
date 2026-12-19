@@ -1,10 +1,29 @@
 // Plays pronunciation audio for the service worker (service workers cannot play audio, and page CSP
 // would block it in a content script). Tries each URL in order, then falls back to the browser voice.
 let current = null;
+let playing = false;
+let playingText = '';
+let runId = 0;
+function stop() {
+  runId++;
+  playing = false;
+  if (current) { current.pause(); current = null; }
+  try { speechSynthesis.cancel(); } catch {}
+}
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.target !== 'offscreen') return;
-  play(msg.urls || [], msg.text, msg.lang)
+  // the same text again while it is still being read = stop
+  if (playing && msg.text === playingText) {
+    stop();
+    sendResponse({ ok: true, stopped: true });
+    return;
+  }
+  const job = msg.parts ? playParts(msg.parts, msg.text, msg.lang) : play(msg.urls || [], msg.text, msg.lang);
+  playingText = msg.text;
+  playing = true;
+  const mine = ++runId;
+  job.finally(() => { if (runId === mine) playing = false; })
     .then(() => sendResponse({ ok: true }))
     .catch((e) => sendResponse({ ok: false, error: String(e) }));
   return true;
@@ -15,6 +34,7 @@ function playUrl(url) {
     const a = new Audio(url);
     current = a;
     a.onended = resolve;
+    a.onpause = () => { if (!a.ended) resolve(); }; // stopped from outside
     a.onerror = () => reject(new Error('audio error'));
     a.play().catch(reject);
   });
@@ -36,4 +56,30 @@ async function play(urls, text, lang) {
     u.onerror = resolve;
     speechSynthesis.speak(u);
   });
+}
+
+function speakBrowser(text, lang) {
+  return new Promise((resolve) => {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang === 'de' ? 'de-DE' : 'en-US';
+    u.onend = resolve;
+    u.onerror = resolve;
+    speechSynthesis.speak(u);
+  });
+}
+
+// Long text: play the pieces in order; if Google's voice fails, the browser voice reads the rest.
+async function playParts(urls, text, lang) {
+  if (current) current.pause();
+  try { speechSynthesis.cancel(); } catch {}
+  const mine = runId + 1; // the run id this job gets right after it starts
+  for (let i = 0; i < urls.length; i++) {
+    if (runId !== mine) return; // stopped or replaced
+    try {
+      await playUrl(urls[i]);
+    } catch {
+      await speakBrowser(text, lang);
+      return;
+    }
+  }
 }

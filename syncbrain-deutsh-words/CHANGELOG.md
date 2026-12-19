@@ -2,6 +2,13 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.79
+Review fixes:
+- Read aloud of long text: Google's voice stops after about 200 characters, so a selected paragraph was cut off. Long text is now read in pieces (split at sentence ends, commas or spaces), up to 1500 characters. Clicking a speaker again while the same text is being read stops it.
+- Card, translation line and brackets are put back on the page (and into the top layer) when a single-page site re-renders and removes them; the card is raised above other top-layer overlays each time it opens.
+- Turning the extension off now also removes the translation of the selected text and gives the page its normal selection colour back.
+- Settings: the 'Translation text' grid no longer squeezes the font menu in a narrow column (headings on their own row); the translation-line switch and the sources note describe the current behaviour (selection is translated too; the name with the sources is at the top of the card).
+
 ## 1.3.78
 Three changes. (1) Bottom translation line: the row of the selected / clicked text has a read-aloud button (🔊) that speaks that text; clicking it keeps the selection and does not open the card. (2) Sentence pop-up: the title strip and the translations now have a tinted background (colour of the sentence highlight, with a stripe on the left), so it is clear they belong to the sentence. (3) Synonyms and antonyms each sit in their own card; a card with no content is hidden.
 

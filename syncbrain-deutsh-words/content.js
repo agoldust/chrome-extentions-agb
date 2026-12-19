@@ -952,8 +952,14 @@
   // the line moves to the top of the page. It slides there (FLIP) and goes back to the bottom when the card is gone.
   let lineOrderTop = null;
   let lineCard = null; // { bottom, left, right } of the card, or null
+  // The decision (which side, bottom or top) is made half a second after the card last moved, with the card's latest place.
+  let lineAvoidT = 0;
   function lineAvoid(bottom, left, right) {
     lineCard = bottom == null ? null : { bottom, left, right };
+    clearTimeout(lineAvoidT);
+    lineAvoidT = setTimeout(lineAvoidNow, 500);
+  }
+  function lineAvoidNow() {
     if (!lineHost) return;
     const zone = (lineEl ? lineEl.offsetHeight : 40) + 24;
     const W = window.innerWidth;

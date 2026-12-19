@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.66
+The bottom line waits half a second before it changes place (left, right, top or back to the bottom); then it decides where to go from the card's latest position.
+
 ## 1.3.65
 Bottom line side: when the card is in the left half of the page the line moves to the right of it, when the card is in the right half the line moves to the left of it (the other side is only the fallback when there is no room, then the top).
 

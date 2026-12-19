@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.43
+The dot cursor is now a thin vertical line, a little faded, with a soft shadow.
+
 ## 1.3.42
 Fix: while the next word loads, the card really keeps its size (the maximum height no longer shrinks it); it resizes once synonyms, antonyms and meanings have arrived.
 

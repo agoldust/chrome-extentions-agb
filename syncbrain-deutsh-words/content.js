@@ -359,6 +359,7 @@
     return { side, left, top, maxH, width };
   }
 
+  let maxT = 0;
   function fit() {
     if (!panel || panel.style.display === 'none') return;
     computeSel();
@@ -381,7 +382,14 @@
     let tw = p.width;
     // while the next word is loading the card keeps its size; when the data is in it morphs to the new size
     if (hold) tw = Math.min(Math.max(tw, hold.w), window.innerWidth - 16);
-    panel.style.maxHeight = p.maxH + 'px';
+    // max-height must not cut a shrinking card short: keep the old height allowed until the animation is over
+    clearTimeout(maxT);
+    if (hadSize && prevH > p.maxH) {
+      panel.style.maxHeight = prevH + 'px';
+      maxT = setTimeout(() => { if (panel) panel.style.maxHeight = p.maxH + 'px'; }, animMs + 40);
+    } else {
+      panel.style.maxHeight = p.maxH + 'px';
+    }
     if (hadSize && prevH > 0) {
       panel.style.width = prevW + 'px';
       panel.style.height = prevH + 'px';

@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.44
+Fix: the card now also shrinks smoothly (the maximum height used to cut it short at once).
+
 ## 1.3.43
 The dot cursor is now a thin vertical line, a little faded, with a soft shadow.
 

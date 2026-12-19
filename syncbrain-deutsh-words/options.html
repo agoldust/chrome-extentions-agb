@@ -21,7 +21,7 @@
 </head>
 <body>
   <h1 class="h4 d-flex align-items-center gap-2 mb-1"><img src="icons/icon48.png" alt="">SyncBrain Words <span class="text-secondary fs-6 fw-normal">Settings</span></h1>
-  <nav class="nav-tabs-lite mb-3"><a href="#g-lang">Languages</a><a href="#g-show">What to show</a><a href="#g-hl">Highlights</a><a href="#g-col">Colours</a><a href="#g-anim">Animation</a><a href="#g-about">About</a></nav>
+  <nav class="nav-tabs-lite mb-3"><a href="#g-lang">Languages</a><a href="#g-show">What to show</a><a href="#g-hl">Highlights</a><a href="#g-col">Colours</a><a href="#g-cur">Cursor</a><a href="#g-anim">Animation</a><a href="#g-about">About</a></nav>
 
   <section class="card mb-3"><div class="card-header fw-semibold"><span id="g-lang">Languages</span></div><div class="card-body vstack gap-2">
 <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="langEn"><label class="form-check-label" for="langEn">English words</label></div>
@@ -47,6 +47,10 @@
     <div id="hlPickers"></div>
     <div class="d-flex align-items-center gap-2"><label class="form-label mb-0" for="hlA">Highlight opacity</label><input type="range" class="form-range w-50" id="hlA" min="10" max="200" step="5" value="100"><span id="hlAval">100%</span></div>
     <div class="form-text">Pick a theme or change any colour yourself (the theme then becomes "Custom"). "Auto" themes switch between a light-page and a dark-page palette by themselves. Opacity makes every highlight more or less see-through (100% is the theme's own value). Brackets use the same colours.</div>
+  </div></section>
+  <section class="card mb-3"><div class="card-header fw-semibold"><span id="g-cur">Mouse cursor over sentences</span></div><div class="card-body vstack gap-2">
+    <div class="d-flex align-items-center gap-2"><label class="form-label mb-0" for="curOp">Cursor opacity</label><input type="range" class="form-range w-50" id="curOp" min="0" max="100" step="1" value="15"><span id="curOpVal">15%</span></div>
+    <div class="form-text">The arrow is drawn faintly while the mouse is over a sentence, because the highlight shows where it is. Default 15%. 0% hides it completely.</div>
   </div></section>
   <section class="card mb-3"><div class="card-header fw-semibold"><span id="g-anim">Animation speed</span></div><div class="card-body vstack gap-2">
     <div class="d-flex align-items-center gap-2">

@@ -91,8 +91,16 @@ async function load() {
   const op = Number.isFinite(Number(s.hlOp)) && s.hlOp !== undefined ? Math.max(10, Math.min(200, Number(s.hlOp))) : 100;
   $('hlA').value = op;
   $('hlAval').textContent = op + '%';
+  const cv = Number.isFinite(Number(s.curOp)) && s.curOp !== undefined ? Math.max(0, Math.min(100, Number(s.curOp))) : 15;
+  $('curOp').value = cv;
+  $('curOpVal').textContent = cv + '%';
   syncAnim();
 }
+$('curOp').addEventListener('input', () => { $('curOpVal').textContent = $('curOp').value + '%'; });
+$('curOp').addEventListener('change', async () => {
+  await chrome.storage.local.set({ curOp: Number($('curOp').value) });
+  say('Saved.');
+});
 
 function syncAnim() {
   $('animMsWrap').style.display = $('animMode').value === 'custom' ? 'flex' : 'none';

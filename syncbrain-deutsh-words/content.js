@@ -39,7 +39,8 @@
   const state = { trLines: {}, range: null, fx: 0, fy: 0, first: null, last: null, all: null, audio: '', text: '', lang: '', resLang: '', x: 0, my: 0, rows: [], antRows: [] };
 
   try {
-    chrome.storage.local.get(['enabled', 'sentHover', 'showFa', 'showEn', 'autoTr', 'hlPin', 'lineTr', 'hlWord', 'hlActive', 'animMode', 'animMs', 'hlColors', 'hlColorsDark', 'hlTheme', 'hlOp']).then((r) => {
+    chrome.storage.local.get(['enabled', 'sentHover', 'showFa', 'showEn', 'autoTr', 'hlPin', 'lineTr', 'hlWord', 'hlActive', 'animMode', 'animMs', 'hlColors', 'hlColorsDark', 'hlTheme', 'hlOp', 'curOp']).then((r) => {
+      setCursorOp(r.curOp);
       hlOp = Number.isFinite(Number(r.hlOp)) && r.hlOp !== undefined ? Math.max(0.1, Math.min(2, Number(r.hlOp) / 100)) : 1;
       enabled = r.enabled !== false;
       sentHover = r.sentHover !== false;
@@ -68,6 +69,7 @@
       // each kind of highlight can be switched off in Settings; switching it off removes it at once
       if (c.hlColors || c.hlColorsDark || c.hlTheme) chrome.storage.local.get(['hlColors', 'hlColorsDark', 'hlTheme']).then((r) => setColors(r.hlColors, r.hlColorsDark, r.hlTheme === undefined && !r.hlColors));
       if (c.animMode || c.animMs) chrome.storage.local.get(['animMode', 'animMs']).then((r) => setAnim(r.animMode, r.animMs));
+      if (c.curOp) setCursorOp(c.curOp.newValue);
       if (c.hlOp) { hlOp = Math.max(0.1, Math.min(2, Number(c.hlOp.newValue) / 100 || 1)); rebuildHL(); paintHL(); }
       if (c.lineTr) { lineTr = c.lineTr.newValue !== false; lineHide(); linePin(); }
       if (c.hlPin) { hlPin = c.hlPin.newValue !== false; if (!hlPin) setHL('slb-pin', null); }
@@ -1270,8 +1272,15 @@
 
   // While the mouse is over a sentence it turns into a dot, and the word under it is highlighted too.
   // A Windows-style arrow, drawn at 5% opacity: over a sentence the pointer is almost invisible (the highlight shows where the mouse is).
+  let curOp = 0.15; // cursor opacity over sentences (Settings, default 15%)
   const dotCursor = () =>
-    'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'20\' height=\'24\'%3E%3Cg opacity=\'.05\'%3E%3Cpath d=\'M1.5 1.5v16l4.2-3.9 3 6.6 2.6-1.2-3-6.4h5.7z\' fill=\'white\' stroke=\'black\' stroke-width=\'1.2\' stroke-linejoin=\'round\'/%3E%3C/g%3E%3C/svg%3E") 1 1, default';
+    'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'20\' height=\'24\'%3E%3Cg opacity=\'' + curOp + '\'%3E%3Cpath d=\'M1.5 1.5v16l4.2-3.9 3 6.6 2.6-1.2-3-6.4h5.7z\' fill=\'white\' stroke=\'black\' stroke-width=\'1.2\' stroke-linejoin=\'round\'/%3E%3C/g%3E%3C/svg%3E") 1 1, default';
+  function setCursorOp(pct) {
+    const v = Number.isFinite(Number(pct)) && pct !== undefined && pct !== null ? Math.max(0, Math.min(100, Number(pct))) : 15;
+    curOp = v / 100;
+    dotSheet = null;
+    if (dotOn) { dotOn = false; setDotCursor(true); }
+  }
   let dotSheet = null;
   let dotOn = false;
   function setDotCursor(on) {

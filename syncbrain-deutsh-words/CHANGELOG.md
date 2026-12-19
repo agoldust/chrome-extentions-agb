@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.53
+Settings: cursor opacity slider (0-100%, default 15%) for the arrow shown over sentences.
+
 ## 1.3.52
 Settings: highlight opacity slider (10-200%) that makes all highlights more or less see-through; replaces the old per-theme Strength slider (themes keep their own tuning).
 

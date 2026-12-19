@@ -8,6 +8,7 @@
   const MAX_WORDS = 40;
   const LATIN = /[A-Za-zÄÖÜäöüß]/;
   let enabled = true;
+  let sentHover = true;
   let host = null;
   let root = null;
   let panel = null;
@@ -17,11 +18,21 @@
   const state = { trLines: {}, range: null, fx: 0, fy: 0, first: null, last: null, all: null, audio: '', text: '', lang: '', resLang: '', x: 0, my: 0, rows: [], antRows: [] };
 
   try {
-    chrome.storage.local.get('enabled').then((r) => { enabled = r.enabled !== false; });
+    chrome.storage.local.get(['enabled', 'sentHover']).then((r) => {
+      enabled = r.enabled !== false;
+      sentHover = r.sentHover !== false;
+    });
     chrome.storage.onChanged.addListener((c) => {
       if (c.enabled) {
         enabled = c.enabled.newValue !== false;
-        if (!enabled) closePanel();
+        if (!enabled) {
+          closePanel();
+          clearHover();
+        }
+      }
+      if (c.sentHover) {
+        sentHover = c.sentHover.newValue !== false;
+        if (!sentHover) clearHover();
       }
     });
   } catch {}
@@ -168,7 +179,9 @@
     bi.src = chrome.runtime.getURL('icons/icon48.png');
     bi.alt = '';
     bi.addEventListener('error', () => bi.remove());
-    brand.append(bi, document.createTextNode('SyncBrain Words'));
+    let ver = '';
+    try { ver = ' v' + chrome.runtime.getManifest().version; } catch {}
+    brand.append(bi, document.createTextNode('SyncBrain Words' + ver));
     els.brand = brand;
     panel.append(bar, els.fa, els.faAlts, els.en, els.tr, els.defs, els.synh, els.syns, els.anth, els.ants, els.ai, els.foot, els.brand);
     const NS = 'http://www.w3.org/2000/svg';
@@ -306,6 +319,7 @@
     port = null;
     if (panel) panel.style.display = 'none';
     if (els.svg) els.svg.style.display = 'none';
+    clearActive();
   }
 
   function speak(text, audio) {
@@ -489,15 +503,16 @@
             els.tr.append(line);
           }
         }
-        if (m.phrase) {
-          els.foot.textContent =
-            m.lang === 'en' || m.lang === 'de'
-              ? 'Phrase: translations only (synonyms work for a single word).'
-              : 'Only English and German words get synonyms.';
-        } else {
-          els.foot.textContent =
-            m.lang === 'de' ? 'OpenThesaurus · Google Translate' : 'Datamuse · Free Dictionary · Google Translate';
-        }
+        els.foot.textContent =
+          m.phrase && (m.lang === 'en' || m.lang === 'de')
+            ? 'Phrase: translations only (synonyms work for a single word).'
+            : m.phrase
+              ? 'Only English and German words get synonyms.'
+              : '';
+        // sources are not printed in the card; hover the logo line at the bottom to see them
+        els.brand.title =
+          'Sources: ' +
+          (m.phrase ? 'Google Translate' : m.lang === 'de' ? 'OpenThesaurus, Google Translate' : 'Datamuse, Free Dictionary API, Google Translate');
         break;
       case 'en': {
         els.en.textContent = '';
@@ -614,6 +629,188 @@
         closePanel();
         state.text = '';
       }
+    },
+    true
+  );
+
+
+  // ---- Sentence under the mouse: light-blue highlight; middle-click shows the whole sentence's meaning ----
+  // Uses the CSS Custom Highlight API, so the page DOM and the user's own text selection are never touched.
+  const hasHL = !!(globalThis.CSS && globalThis.CSS.highlights) && typeof Highlight !== 'undefined';
+  let hov = null;
+  let lastMove = null;
+  let moveTimer = 0;
+  const MAX_SENT = 600;
+
+  if (hasHL) {
+    try {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(
+        '::highlight(slb-hover){background-color:rgba(59,130,246,.16);}' +
+          '::highlight(slb-active){background-color:rgba(59,130,246,.34);}'
+      );
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    } catch {}
+  }
+
+  function setHL(name, range) {
+    if (!hasHL) return;
+    if (range) globalThis.CSS.highlights.set(name, new Highlight(range));
+    else globalThis.CSS.highlights.delete(name);
+  }
+  function clearHover() {
+    hov = null;
+    setHL('slb-hover', null);
+  }
+  function clearActive() {
+    setHL('slb-active', null);
+  }
+
+  function caretAt(x, y) {
+    if (document.caretPositionFromPoint) {
+      const p = document.caretPositionFromPoint(x, y);
+      return p ? { node: p.offsetNode, offset: p.offset } : null;
+    }
+    if (document.caretRangeFromPoint) {
+      const r = document.caretRangeFromPoint(x, y);
+      return r ? { node: r.startContainer, offset: r.startOffset } : null;
+    }
+    return null;
+  }
+
+  function inRects(range, x, y) {
+    try {
+      for (const r of range.getClientRects()) {
+        if (x >= r.left - 3 && x <= r.right + 3 && y >= r.top - 3 && y <= r.bottom + 3) return true;
+      }
+    } catch {}
+    return false;
+  }
+
+  const SKIP = 'a[href],input,textarea,select,button,[contenteditable],script,style,noscript,pre,code,svg';
+
+  function sentenceAt(x, y) {
+    const caret = caretAt(x, y);
+    if (!caret || !caret.node || caret.node.nodeType !== 3) return null;
+    const hit = caret.node;
+    const parent = hit.parentElement;
+    if (!parent || parent.closest(SKIP) || (host && host.contains(parent))) return null;
+
+    // nearest non-inline ancestor = the "paragraph"
+    let block = parent;
+    while (block !== document.body && block.parentElement) {
+      const d = getComputedStyle(block).display;
+      if (d !== 'inline' && d !== 'contents') break;
+      block = block.parentElement;
+    }
+    // collect its text nodes
+    const parts = [];
+    let text = '';
+    const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (n.parentElement && n.parentElement.closest('script,style,noscript') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    });
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      parts.push({ node: n, start: text.length, end: text.length + n.data.length });
+      text += n.data;
+      if (text.length > 5000) break;
+    }
+    let idxBase = parts.find((p) => p.node === hit);
+    let useParts = parts;
+    let useText = text;
+    if (!idxBase || text.length > 5000) {
+      useParts = [{ node: hit, start: 0, end: hit.data.length }];
+      useText = hit.data;
+      idxBase = useParts[0];
+    }
+    const idx = Math.min(idxBase.start + caret.offset, useText.length - 1);
+
+    let seg;
+    try {
+      const lang = (document.documentElement.lang || 'en').slice(0, 2);
+      seg = [...new Intl.Segmenter(lang, { granularity: 'sentence' }).segment(useText)];
+    } catch {
+      return null;
+    }
+    const s = seg.find((g) => idx >= g.index && idx < g.index + g.segment.length);
+    if (!s) return null;
+    const lead = s.segment.length - s.segment.trimStart().length;
+    const trail = s.segment.length - s.segment.trimEnd().length;
+    const a = s.index + lead;
+    const b = s.index + s.segment.length - trail;
+    if (b <= a) return null;
+    const clean = useText.slice(a, b).replace(/\s+/g, ' ').trim();
+    if (clean.length < 4 || clean.length > MAX_SENT || !LATIN.test(clean) || clean.split(' ').length < 2) return null;
+
+    const at = (i, end) => {
+      for (const p of useParts) {
+        if (end ? i <= p.end : i < p.end) return { node: p.node, offset: Math.max(0, i - p.start) };
+      }
+      const last = useParts[useParts.length - 1];
+      return { node: last.node, offset: last.node.data.length };
+    };
+    const st = at(a, false);
+    const en = at(b, true);
+    const range = document.createRange();
+    try {
+      range.setStart(st.node, st.offset);
+      range.setEnd(en.node, en.offset);
+    } catch {
+      return null;
+    }
+    if (!inRects(range, x, y)) return null;
+    return { range, text: clean };
+  }
+
+  function updateHover() {
+    moveTimer = 0;
+    if (!lastMove || !enabled || !sentHover || !hasHL) return;
+    if (window.getSelection().toString()) {
+      clearHover();
+      return;
+    }
+    if (hov && inRects(hov.range, lastMove.x, lastMove.y)) return;
+    const s = sentenceAt(lastMove.x, lastMove.y);
+    if (!s) {
+      clearHover();
+      return;
+    }
+    hov = s;
+    setHL('slb-hover', s.range);
+  }
+
+  document.addEventListener(
+    'mousemove',
+    (e) => {
+      if (!enabled || !sentHover || !hasHL) return;
+      if (e.buttons || (host && e.composedPath().includes(host))) {
+        clearHover();
+        return;
+      }
+      lastMove = { x: e.clientX, y: e.clientY };
+      if (!moveTimer) moveTimer = setTimeout(updateHover, 70);
+    },
+    true
+  );
+  document.addEventListener('mouseleave', clearHover);
+  document.addEventListener('mousedown', (e) => {
+    if (e.button === 0) clearHover();
+    // stop the Windows middle-click auto-scroll when it is used on a highlighted sentence
+    if (e.button === 1 && hov && enabled && sentHover) e.preventDefault();
+  }, true);
+
+  document.addEventListener(
+    'auxclick',
+    (e) => {
+      if (e.button !== 1 || !hov || !enabled || !sentHover) return;
+      if (host && e.composedPath().includes(host)) return;
+      e.preventDefault();
+      const s = hov;
+      clearHover();
+      setHL('slb-active', s.range);
+      state.range = s.range.cloneRange();
+      state.fx = e.clientX;
+      state.fy = e.clientY;
+      lookup(s.text, '');
     },
     true
   );

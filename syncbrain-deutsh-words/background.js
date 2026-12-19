@@ -88,10 +88,41 @@ async function dbClear() {
   cache.clear();
 }
 
+// RAM layer in front of the database (fastest): filled from the database when the service worker wakes up
+// (newest 1500 answers) and on every download / database read.
+const mem = new Map();
+const lineCache = new Map(); // sentence translations (filled from the database too)
+const memPut = (k, v) => { if (mem.size > 4000) mem.delete(mem.keys().next().value); mem.set(k, v); };
+async function dbWarm() {
+  try {
+    const d = await openDb();
+    const rows = [];
+    await new Promise((resolve) => {
+      const q = d.transaction('kv').objectStore('kv').openCursor();
+      q.onsuccess = (e) => {
+        const c = e.target.result;
+        if (!c) return resolve();
+        const v = c.value;
+        if (v && v.t && !v.miss && Date.now() - v.t < DB_TTL) rows.push([c.key, v]);
+        c.continue();
+      };
+      q.onerror = () => resolve();
+    });
+    rows.sort((a, b) => b[1].t - a[1].t);
+    for (const [k, v] of rows.slice(0, 1500).reverse()) {
+      if (String(k).startsWith('line:')) lineCache.set(String(k).slice(5), v.v);
+      else memPut(k, v);
+    }
+  } catch {}
+}
+
 async function getJson(url) {
+  const m = mem.get(url);
+  if (m && Date.now() - m.t < DB_TTL) return m.v;
   const hit = await dbGet(url);
   if (hit && Date.now() - hit.t < (hit.miss ? DB_MISS_TTL : DB_TTL)) {
     if (hit.miss) throw new Error('HTTP ' + hit.miss);
+    memPut(url, hit);
     return hit.v;
   }
   const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
@@ -100,7 +131,9 @@ async function getJson(url) {
     throw new Error('HTTP ' + res.status);
   }
   const v = await res.json();
-  dbPut(url, { t: Date.now(), v });
+  const rec = { t: Date.now(), v };
+  memPut(url, rec);
+  dbPut(url, rec);
   return v;
 }
 
@@ -380,7 +413,7 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onConnect) {
   });
 
   // Translation line at the bottom of the page: one sentence -> Persian and/or English (source language is skipped).
-  const lineCache = new Map();
+  dbWarm();
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (msg?.type !== 'lineTr' || typeof msg.text !== 'string') return;
     const text = msg.text.slice(0, 1200);

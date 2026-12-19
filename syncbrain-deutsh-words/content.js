@@ -1287,13 +1287,13 @@
     lineRefresh();
     try {
       chrome.runtime.sendMessage({ type: 'lineTr', text, fa: showFa, en: showEn, cacheOnly: true }).then((r) => {
-        if (r && s.text === text) { clearTimeout(s.t); if (lineMem.size > 100) lineMem.clear(); lineMem.set(key, r); show(r); }
+        if (r && s.text === text) { clearTimeout(s.t); if (lineMem.size > 600) lineMem.clear(); lineMem.set(key, r); show(r); }
       }, () => {});
     } catch {}
     s.t = setTimeout(() => {
       try {
         chrome.runtime.sendMessage({ type: 'lineTr', text, fa: showFa, en: showEn }).then((r) => {
-          if (r) { if (lineMem.size > 100) lineMem.clear(); lineMem.set(key, r); }
+          if (r) { if (lineMem.size > 600) lineMem.clear(); lineMem.set(key, r); }
           show(r);
         }, () => { if (s.text === text) { s.row.classList.remove('wait'); s.row.hidden = true; lineRefresh(); } });
       } catch { s.row.classList.remove('wait'); s.row.hidden = true; lineRefresh(); }

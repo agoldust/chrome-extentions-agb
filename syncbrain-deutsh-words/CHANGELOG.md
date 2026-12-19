@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.87
+Faster lookups: a RAM layer sits in front of the local database. When the service worker wakes up it loads the 1500 newest saved answers (words and sentences) into memory, so repeated lookups no longer touch the database. The page-side sentence memory grew from 100 to 600 entries.
+
 ## 1.3.86
 Sentence translations are saved in the local database too. When a hovered sentence was translated before (also in an earlier browser session) its row is filled straight from the database - no loading wait, no download. Only unknown sentences are requested.
 

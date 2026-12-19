@@ -1,0 +1,325 @@
+// SyncBrain Words - content script.
+// Select a word -> a compact card opens at once and fills in progressively.
+(() => {
+  if (window.__slbLoaded) return;
+  window.__slbLoaded = true;
+
+  const MAX_LEN = 60;
+  const MAX_WORDS = 4;
+  const LATIN = /[A-Za-zÄÖÜäöüß]/;
+  let enabled = true;
+  let host = null;
+  let root = null;
+  let panel = null;
+  let port = null;
+  const els = {};
+  const state = { text: '', lang: '', resLang: '', x: 0, my: 0, rows: [] };
+
+  try {
+    chrome.storage.local.get('enabled').then((r) => { enabled = r.enabled !== false; });
+    chrome.storage.onChanged.addListener((c) => {
+      if (c.enabled) {
+        enabled = c.enabled.newValue !== false;
+        if (!enabled) closePanel();
+      }
+    });
+  } catch {}
+
+  const CSS = `
+    :host { all: initial; }
+    * { box-sizing: border-box; }
+    .panel {
+      position: fixed; display: none; width: 470px; max-width: calc(100vw - 16px);
+      max-height: 70vh; overflow: auto; padding: 12px 14px 10px;
+      background: #fff; color: #111827; border: 1px solid #e5e7eb; border-radius: 12px;
+      box-shadow: 0 12px 34px rgba(15,23,42,.28);
+      font: 13px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
+      direction: ltr; text-align: left; animation: pop .08s ease-out;
+    }
+    @keyframes pop { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+    .bar { display: flex; align-items: center; gap: 8px; }
+    .word { font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
+    .phon { color: #6b7280; }
+    .chips { margin-left: auto; display: flex; gap: 2px; background: #f3f4f6; border-radius: 7px; padding: 2px; }
+    .chip { border: none; background: none; padding: 2px 8px; border-radius: 5px; font: 600 11px/1.5 inherit;
+      color: #6b7280; cursor: pointer; }
+    .chip.on { background: #4f46e5; color: #fff; }
+    .icon { border: none; background: none; cursor: pointer; font-size: 15px; line-height: 1; color: #6b7280;
+      padding: 4px; border-radius: 6px; }
+    .icon:hover { background: #f3f4f6; }
+    .fa { direction: rtl; text-align: right; margin-top: 6px; font-size: 18px; font-weight: 700; color: #4f46e5;
+      font-family: Vazirmatn, "Segoe UI", Tahoma, sans-serif; min-height: 26px; }
+    .faalts { direction: rtl; text-align: right; color: #4b5563; font-family: Vazirmatn, "Segoe UI", Tahoma, sans-serif; }
+    .enline { margin-top: 4px; color: #374151; }
+    .enline b { color: #0e7490; font-size: 11px; margin-right: 6px; }
+    .defs .d { margin-top: 4px; color: #374151; }
+    .defs .p { font-style: italic; color: #6b7280; margin-right: 6px; }
+    .synh { display: flex; justify-content: space-between; margin: 12px 0 2px; font-size: 11px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .05em; color: #6b7280; }
+    .row { display: grid; grid-template-columns: 120px 115px 1fr; gap: 8px; padding: 5px 0;
+      border-top: 1px solid #f1f5f9; align-items: start; }
+    .syn { all: unset; cursor: pointer; font-weight: 600; color: #111827; }
+    .syn:hover { color: #4f46e5; text-decoration: underline; }
+    .syn small { display: block; font-weight: 400; font-size: 11px; color: #9ca3af; }
+    .rfa { direction: rtl; text-align: right; font-weight: 600; color: #4f46e5;
+      font-family: Vazirmatn, "Segoe UI", Tahoma, sans-serif; }
+    .ren { color: #374151; }
+    .muted { color: #9ca3af; }
+    .err { direction: rtl; text-align: right; color: #b91c1c; margin-top: 8px; }
+    .foot { margin-top: 8px; font-size: 10.5px; color: #9ca3af; }
+    .sk { color: transparent !important; border-radius: 4px; min-height: 1em;
+      background: linear-gradient(90deg, #eef2f7 25%, #e2e8f0 37%, #eef2f7 63%); background-size: 400% 100%;
+      animation: sh 1.2s ease infinite; }
+    @keyframes sh { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
+    @media (prefers-color-scheme: dark) {
+      .panel { background: #1e293b; color: #f1f5f9; border-color: #334155; }
+      .chips { background: #0f172a; } .icon:hover { background: #0f172a; }
+      .fa, .rfa { color: #a5b4fc; } .faalts, .enline, .ren, .defs .d { color: #cbd5e1; }
+      .enline b { color: #67e8f9; } .row { border-top-color: #334155; } .syn { color: #f1f5f9; }
+      .sk { background: linear-gradient(90deg, #334155 25%, #475569 37%, #334155 63%); background-size: 400% 100%; }
+    }
+  `;
+
+  function h(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+
+  function ensureUi() {
+    if (host) return;
+    host = document.createElement('div');
+    host.style.cssText = 'all:initial;position:fixed;top:0;left:0;z-index:2147483647;';
+    root = host.attachShadow({ mode: 'closed' });
+    const style = h('style');
+    style.textContent = CSS;
+    panel = h('div', 'panel');
+
+    const bar = h('div', 'bar');
+    els.word = h('span', 'word');
+    els.phon = h('span', 'phon');
+    els.chips = h('span', 'chips');
+    for (const l of ['en', 'de']) {
+      const b = h('button', 'chip', l.toUpperCase());
+      b.dataset.l = l;
+      b.title = 'Treat as ' + (l === 'en' ? 'English' : 'German');
+      b.addEventListener('click', () => lookup(state.text, l));
+      els.chips.append(b);
+    }
+    els.spk = h('button', 'icon', '🔊');
+    els.spk.title = 'Pronounce';
+    els.spk.addEventListener('click', speak);
+    els.x = h('button', 'icon', '✕');
+    els.x.addEventListener('click', closePanel);
+    bar.append(els.word, els.phon, els.chips, els.spk, els.x);
+
+    els.fa = h('div', 'fa');
+    els.faAlts = h('div', 'faalts');
+    els.en = h('div', 'enline');
+    els.defs = h('div', 'defs');
+    els.synh = h('div', 'synh');
+    els.syns = h('div', 'syns');
+    els.foot = h('div', 'foot');
+    panel.append(bar, els.fa, els.faAlts, els.en, els.defs, els.synh, els.syns, els.foot);
+    root.append(style, panel);
+    document.documentElement.appendChild(host);
+    new ResizeObserver(fit).observe(panel);
+  }
+
+  function fit() {
+    if (!panel || panel.style.display === 'none') return;
+    const w = panel.offsetWidth;
+    const hgt = panel.offsetHeight;
+    const left = Math.max(8, Math.min(state.x, window.innerWidth - w - 8));
+    let top = state.my + 18;
+    if (top + hgt > window.innerHeight - 8) top = state.my - hgt - 10;
+    top = Math.max(8, Math.min(top, window.innerHeight - hgt - 8));
+    panel.style.left = left + 'px';
+    panel.style.top = top + 'px';
+  }
+
+  function closePanel() {
+    try { if (port) port.disconnect(); } catch {}
+    port = null;
+    if (panel) panel.style.display = 'none';
+  }
+
+  function speak() {
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(state.text);
+      u.lang = state.resLang === 'de' ? 'de-DE' : 'en-US';
+      speechSynthesis.speak(u);
+    } catch {}
+  }
+
+  function resetPanel(text) {
+    els.word.textContent = text;
+    els.phon.textContent = '';
+    els.fa.textContent = '\u00a0';
+    els.fa.className = 'fa sk';
+    for (const k of ['faAlts', 'en', 'defs', 'synh', 'syns', 'foot']) els[k].textContent = '';
+    for (const c of els.chips.children) c.classList.remove('on');
+    state.rows = [];
+    state.resLang = '';
+  }
+
+  function lookup(text, lang) {
+    ensureUi();
+    state.text = text;
+    state.lang = lang || '';
+    resetPanel(text);
+    try { if (port) port.disconnect(); } catch {}
+    try {
+      port = chrome.runtime.connect({ name: 'lookup' });
+    } catch {
+      port = null;
+      els.fa.className = 'fa';
+      els.fa.textContent = '';
+      els.syns.append(h('div', 'err', 'اکستنشن آپدیت شده؛ صفحه را رفرش کن.'));
+      panel.style.display = 'block';
+      fit();
+      return;
+    }
+    const mine = port;
+    port.onMessage.addListener((m) => { if (port === mine) apply(m); });
+    port.postMessage({ text, lang: state.lang });
+    panel.style.display = 'block';
+    fit();
+  }
+
+  function fillFa(m) {
+    els.fa.className = 'fa';
+    els.fa.textContent = m.main || '—';
+    els.faAlts.textContent = (m.alts || []).join('، ');
+  }
+
+  function apply(m) {
+    switch (m.k) {
+      case 'head':
+        state.resLang = m.lang;
+        els.word.textContent = m.word;
+        for (const c of els.chips.children) c.classList.toggle('on', c.dataset.l === m.lang);
+        fillFa(m.fa);
+        if (m.phrase) {
+          els.foot.textContent =
+            m.lang === 'en' || m.lang === 'de'
+              ? 'Phrase: translation only (synonyms work for a single word).'
+              : 'Only English and German words get synonyms.';
+        } else {
+          els.foot.textContent =
+            m.lang === 'de' ? 'OpenThesaurus · Google Translate' : 'Datamuse · Free Dictionary · Google Translate';
+        }
+        break;
+      case 'en': {
+        els.en.textContent = '';
+        els.en.append(h('b', null, 'EN'), document.createTextNode([m.en.main, ...m.en.alts].filter(Boolean).join(', ')));
+        break;
+      }
+      case 'defs':
+        els.phon.textContent = m.phonetic || '';
+        els.defs.textContent = '';
+        for (const mean of m.meanings) {
+          for (const d of mean.defs) {
+            const row = h('div', 'd');
+            row.append(h('span', 'p', mean.pos), document.createTextNode(d));
+            els.defs.append(row);
+          }
+        }
+        break;
+      case 'syns': {
+        els.syns.textContent = '';
+        els.synh.textContent = '';
+        state.rows = [];
+        if (!m.items.length) {
+          els.syns.append(h('div', 'muted', 'No synonyms found.'));
+          break;
+        }
+        els.synh.append(h('span', null, 'Synonyms'), h('span', null, 'مترادف‌ها'));
+        const german = state.resLang === 'de';
+        for (const s of m.items) {
+          const row = h('div', 'row');
+          const syn = h('button', 'syn', s.word);
+          const meta = [s.pos, s.related ? 'related' : ''].filter(Boolean).join(' · ');
+          if (meta) syn.append(h('small', null, meta));
+          syn.addEventListener('click', () => lookup(s.word, state.resLang));
+          const fa = h('div', 'rfa sk', '\u00a0');
+          const en = h('div', 'ren' + (!s.def && german ? ' sk' : ''), s.def || (german ? '\u00a0' : ''));
+          row.append(syn, fa, en);
+          els.syns.append(row);
+          state.rows.push({ fa, en });
+        }
+        break;
+      }
+      case 'synfa':
+        m.fa.forEach((t, i) => {
+          const r = state.rows[i];
+          if (!r) return;
+          r.fa.className = 'rfa';
+          r.fa.textContent = t || '—';
+        });
+        break;
+      case 'synen':
+        m.en.forEach((t, i) => {
+          const r = state.rows[i];
+          if (!r) return;
+          r.en.className = 'ren';
+          r.en.textContent = t || '';
+        });
+        break;
+      case 'done':
+        for (const r of state.rows) {
+          r.fa.classList.remove('sk');
+          r.en.classList.remove('sk');
+        }
+        els.fa.classList.remove('sk');
+        break;
+      case 'err':
+        els.fa.className = 'fa';
+        els.fa.textContent = '';
+        els.syns.append(h('div', 'err', 'دریافت اطلاعات ممکن نشد. اینترنت را چک کن و دوباره امتحان کن.'));
+        break;
+    }
+    fit();
+  }
+
+  function selectedText() {
+    const raw = (window.getSelection()?.toString() || '').replace(/\s+/g, ' ').trim();
+    return raw.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '');
+  }
+
+  document.addEventListener(
+    'mouseup',
+    (e) => {
+      if (!enabled || (host && e.composedPath().includes(host))) return;
+      const x = e.clientX;
+      const y = e.clientY;
+      setTimeout(() => {
+        const text = selectedText();
+        if (!text || text.length > MAX_LEN || text.split(' ').length > MAX_WORDS || !LATIN.test(text)) return;
+        if (text === state.text && panel && panel.style.display === 'block') return;
+        state.x = x;
+        state.my = y;
+        lookup(text, '');
+      }, 20);
+    },
+    true
+  );
+
+  document.addEventListener(
+    'mousedown',
+    (e) => {
+      if (host && e.composedPath().includes(host)) return;
+      if (panel && panel.style.display === 'block') {
+        closePanel();
+        state.text = '';
+      }
+    },
+    true
+  );
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closePanel();
+  });
+})();

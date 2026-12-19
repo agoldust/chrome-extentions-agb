@@ -1,0 +1,19 @@
+# Secrets - never commit
+API Key.txt
+**/API Key.txt
+*api key*.txt
+*API*Key*.txt
+.env
+.env.*
+*.pem
+*.key
+
+# OS / editor
+Thumbs.db
+.DS_Store
+desktop.ini
+.vscode/
+.idea/
+node_modules/
+*.zip
+*.crx

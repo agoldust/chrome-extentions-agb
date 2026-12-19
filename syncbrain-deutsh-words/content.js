@@ -806,7 +806,7 @@
       const y = e.clientY;
       setTimeout(() => {
         const full = (window.getSelection()?.toString() || '').replace(/\s+/g, ' ').trim();
-        selLine = full.includes(' ') && LATIN.test(full) ? full : '';
+        selLine = LATIN.test(full) ? full : '';
         linePin();
         const text = selectedText();
         if (!text || text.length > MAX_LEN || text.split(' ').length > MAX_WORDS || !LATIN.test(text)) return;
@@ -983,7 +983,7 @@
   }
   const lineHide = () => lineSet('hov', '');
   const lineShow = (range) => lineSet('hov', range.toString());
-  // A selection of two or more words is translated as a whole in the fixed (pin) row; otherwise the row shows the sentence.
+  // Whatever text is selected with the mouse (one word or more) is translated as a whole in the fixed (pin) row.
   let selLine = '';
   const linePin = () => lineSet('pin', selLine || (state.pin ? state.pin.toString() : ''));
   document.addEventListener('selectionchange', () => {

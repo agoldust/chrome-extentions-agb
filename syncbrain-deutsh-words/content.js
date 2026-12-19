@@ -110,8 +110,6 @@
     .panel.glide { transition: left .28s ease, top .28s ease; }
     .wire.glide path { transition: d .28s ease, stroke .3s ease; }
     .wire.glide circle { transition: cx .28s ease, cy .28s ease, fill .3s ease; }
-    .panel.sentence { border-color: #facc15; box-shadow: 0 12px 34px rgba(15,23,42,.28), 0 0 0 2px rgba(250,204,21,.55); }
-    .panel.sentence .bar { border-bottom: 2px solid #facc15; }
     .panel.wide .word { overflow-wrap: break-word; }
     .nofa .fa, .nofa .faalts, .nofa .rfa, .nofa .dfa, .nofa .dalts, .nofa .ex .f { display: none; }
     .noen .enline, .noen .ren, .noen .den { display: none; }

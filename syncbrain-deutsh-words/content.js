@@ -1018,7 +1018,8 @@
       .r { padding: 4px 10px; border-left: 3px solid var(--c, #facc15); border-radius: 2px; margin: 3px 0;
         background: color-mix(in srgb, var(--c, #facc15) var(--tint, 20%), transparent); transition: background-color var(--t, 250ms) ease; }
       .r[hidden] { display: none; }
-      .r { position: relative; }
+      .r { position: relative; overflow: hidden; max-height: 900px; transition: opacity var(--t, 250ms) ease, max-height var(--t, 250ms) ease, margin var(--t, 250ms) ease, padding var(--t, 250ms) ease, background-color var(--t, 250ms) ease; }
+      .r.out { opacity: 0; max-height: 0; margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; }
       .r.hasspk { padding-right: 38px; }
       .fa mark, .en mark { background: var(--c, #facc15); color: #0f172a; border-radius: 4px; padding: 0 3px; font-weight: 700; }
       .spk { position: absolute; top: 4px; right: 6px; pointer-events: auto; cursor: pointer; border: none; background: rgba(255,255,255,.12); color: #fff; font-size: 15px; line-height: 1; padding: 5px 7px; border-radius: 7px; }
@@ -1242,6 +1243,23 @@
     }
   }
   let hovWant = '';
+  // A row fades out (text and background together, the row collapses) instead of vanishing at once; it fades in when it comes back.
+  function rowHide(s) {
+    if (s.row.hidden) { lineRefresh(); return; }
+    clearTimeout(s.ht);
+    s.row.classList.add('out');
+    s.ht = setTimeout(() => { s.row.hidden = true; s.row.classList.remove('out'); lineRefresh(); }, animMs + 40);
+    lineRefresh();
+  }
+  function rowShow(s) {
+    clearTimeout(s.ht);
+    if (s.row.hidden) {
+      s.row.classList.add('out');
+      s.row.hidden = false;
+      void s.row.offsetWidth;
+    }
+    s.row.classList.remove('out');
+  }
   function lineSet(slot, text) {
     if (!lineTr || (!showFa && !showEn)) text = '';
     text = (text || '').replace(/\s+/g, ' ').trim();
@@ -1263,16 +1281,16 @@
     if (text === s.text) return;
     s.text = text;
     if (slot === 'pin') lineSet('hov', hovWant); // the fixed row changed: check the hover row again
-    if (!text) { s.row.classList.remove('wait'); s.row.hidden = true; lineRefresh(); return; }
+    if (!text) { s.row.classList.remove('wait'); rowHide(s); return; }
     s.row.style.setProperty('--c', slot === 'pin' ? hlCols.pin : hlCols.hover);
     const show = (r) => {
       if (s.text !== text) return;
       s.row.classList.remove('wait');
-      if (!r || (!r.fa && !r.en)) { s.row.hidden = true; lineRefresh(); return; }
+      if (!r || (!r.fa && !r.en)) { rowHide(s); return; }
       lineHost.style.setProperty('--t', animMs + 'ms');
       s.fa.textContent = r.fa || '';
       s.en.textContent = r.en || '';
-      s.row.hidden = false;
+      rowShow(s);
       lineRefresh();
       lineMarks();
     };
@@ -1284,7 +1302,7 @@
     s.en.textContent = '';
     s.row.classList.add('wait');
     lineHost.style.setProperty('--t', animMs + 'ms');
-    s.row.hidden = false;
+    rowShow(s);
     lineRefresh();
     try {
       chrome.runtime.sendMessage({ type: 'lineTr', text, fa: showFa, en: showEn, cacheOnly: true }).then((r) => {
@@ -1296,8 +1314,8 @@
         chrome.runtime.sendMessage({ type: 'lineTr', text, fa: showFa, en: showEn }).then((r) => {
           if (r) { if (lineMem.size > 600) lineMem.clear(); lineMem.set(key, r); }
           show(r);
-        }, () => { if (s.text === text) { s.row.classList.remove('wait'); s.row.hidden = true; lineRefresh(); } });
-      } catch { s.row.classList.remove('wait'); s.row.hidden = true; lineRefresh(); }
+        }, () => { if (s.text === text) { s.row.classList.remove('wait'); rowHide(s); } });
+      } catch { s.row.classList.remove('wait'); rowHide(s); }
     }, slot === 'pin' ? 0 : 60);
   }
   const lineHide = () => lineSet('hov', '');

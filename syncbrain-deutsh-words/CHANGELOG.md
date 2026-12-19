@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.89
+Rows of the translation line now fade out as a whole (text and background together, the row collapses smoothly) instead of vanishing at once, and fade in when they return. Applies to the hovered and the fixed row, also when a language is switched off and nothing is left to show.
+
 ## 1.3.88
 The word pair mark in the translated sentence now follows the SELECTED word only (a clicked word or a one-word selection), in the fixed row. Hovering a word no longer marks anything and the hover row is never marked.
 

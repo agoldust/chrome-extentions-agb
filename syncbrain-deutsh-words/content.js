@@ -808,6 +808,9 @@
       const x = e.clientX;
       const y = e.clientY;
       setTimeout(() => {
+        const full = (window.getSelection()?.toString() || '').replace(/\s+/g, ' ').trim();
+        selLine = full.includes(' ') && LATIN.test(full) ? full : '';
+        linePin();
         const text = selectedText();
         if (!text || text.length > MAX_LEN || text.split(' ').length > MAX_WORDS || !LATIN.test(text)) return;
         if (text === state.text && panel && panel.style.display === 'block') return;
@@ -950,7 +953,7 @@
   function lineSet(slot, text) {
     if (!lineTr || (!showFa && !showEn)) text = '';
     text = (text || '').replace(/\s+/g, ' ').trim();
-    if (text.length < 2 || text.length > 500) text = '';
+    if (text.length < 2 || text.length > 1200) text = '';
     if (slot === 'hov' && lineRows.pin && text && text === lineRows.pin.text) text = ''; // same as the fixed one: no second row
     if (!text && !lineRows[slot]) return;
     if (text) lineBuild();
@@ -983,7 +986,12 @@
   }
   const lineHide = () => lineSet('hov', '');
   const lineShow = (range) => lineSet('hov', range.toString());
-  const linePin = () => lineSet('pin', state.pin ? state.pin.toString() : '');
+  // A selection of two or more words is translated as a whole in the fixed (pin) row; otherwise the row shows the sentence.
+  let selLine = '';
+  const linePin = () => lineSet('pin', selLine || (state.pin ? state.pin.toString() : ''));
+  document.addEventListener('selectionchange', () => {
+    if (selLine && !(window.getSelection()?.toString() || '').trim()) { selLine = ''; linePin(); }
+  });
   let hlStep = 0.134; // alpha per frame: the highlight fade lasts about half of the animation time
   const hlAlpha = {};
   const hlRange = {};

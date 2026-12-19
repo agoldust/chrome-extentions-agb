@@ -258,7 +258,7 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onConnect) {
   const lineCache = new Map();
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (msg?.type !== 'lineTr' || typeof msg.text !== 'string') return;
-    const text = msg.text.slice(0, 500);
+    const text = msg.text.slice(0, 1200);
     const key = (msg.fa ? 'f' : '-') + (msg.en ? 'e' : '-') + text;
     if (lineCache.has(key)) { sendResponse(lineCache.get(key)); return; }
     (async () => {

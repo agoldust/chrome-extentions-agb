@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.55
+When two or more words are selected, the whole selected text (up to 1200 characters) is translated in the bottom line and stays there until the selection is cleared.
+
 ## 1.3.54
 Pop-up card, bottom translation line and sentence brackets now live in the browser top layer (Popover API), so they always show above the pop-ups and overlays of other extensions, whatever z-index those use.
 

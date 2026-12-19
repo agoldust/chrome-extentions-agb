@@ -12,7 +12,7 @@
   let showFa = true;
   let autoTr = true;
   let animMs = 250;
-  let hlCols = { hover: '#fb923c', pin: '#facc15', active: '#facc15', word: '#22c55e', hword: '#f97316' };
+  let hlCols = { hover: '#fb923c', pin: '#facc15', active: '#facc15', word: '#22c55e', hword: '#f97316', a: 1 };
   let hlPin = true;
   let hlWord = true;
   let hlActive = true;
@@ -37,7 +37,7 @@
   const state = { trLines: {}, range: null, fx: 0, fy: 0, first: null, last: null, all: null, audio: '', text: '', lang: '', resLang: '', x: 0, my: 0, rows: [], antRows: [] };
 
   try {
-    chrome.storage.local.get(['enabled', 'sentHover', 'showFa', 'showEn', 'autoTr', 'hlPin', 'hlWord', 'hlActive', 'animMode', 'animMs', 'hlColors']).then((r) => {
+    chrome.storage.local.get(['enabled', 'sentHover', 'showFa', 'showEn', 'autoTr', 'hlPin', 'hlWord', 'hlActive', 'animMode', 'animMs', 'hlColors', 'hlColorsDark', 'hlTheme']).then((r) => {
       enabled = r.enabled !== false;
       sentHover = r.sentHover !== false;
       showFa = r.showFa !== false;
@@ -47,7 +47,7 @@
       hlWord = r.hlWord !== false;
       hlActive = r.hlActive !== false;
       setAnim(r.animMode, r.animMs);
-      setColors(r.hlColors);
+      setColors(r.hlColors, r.hlColorsDark, r.hlTheme === undefined && !r.hlColors);
       applyShow();
     });
     chrome.storage.onChanged.addListener((c) => {
@@ -62,7 +62,7 @@
       if (c.showFa) { showFa = c.showFa.newValue !== false; applyShow(); }
       if (c.showEn) { showEn = c.showEn.newValue !== false; applyShow(); }
       // each kind of highlight can be switched off in Settings; switching it off removes it at once
-      if (c.hlColors) setColors(c.hlColors.newValue);
+      if (c.hlColors || c.hlColorsDark || c.hlTheme) chrome.storage.local.get(['hlColors', 'hlColorsDark', 'hlTheme']).then((r) => setColors(r.hlColors, r.hlColorsDark, r.hlTheme === undefined && !r.hlColors));
       if (c.animMode || c.animMs) chrome.storage.local.get(['animMode', 'animMs']).then((r) => setAnim(r.animMode, r.animMs));
       if (c.hlPin) { hlPin = c.hlPin.newValue !== false; if (!hlPin) setHL('slb-pin', null); }
       if (c.hlWord) { hlWord = c.hlWord.newValue !== false; if (!hlWord) setHL('slb-word', null); }
@@ -157,6 +157,11 @@
     .dbar .link { all: unset; cursor: pointer; margin-left: auto; font-size: 11px; color: #4f46e5; }
     .dbar .link:hover { text-decoration: underline; }
     .foot { margin-top: 8px; font-size: 10.5px; color: #9ca3af; }
+    .ld { flex: none; width: 13px; height: 13px; margin-left: 6px; border-radius: 50%; border: 2px solid rgba(99,102,241,.25); border-top-color: #6366f1;
+      opacity: 0; transition: opacity 50ms linear; animation: ldspin .7s linear infinite; }
+    .ld.on { opacity: 1; }
+    @keyframes ldspin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .ld { animation-duration: 2s; } }
     .sk { color: transparent !important; border-radius: 4px; min-height: 1em;
       background: linear-gradient(90deg, #eef2f7 25%, #e2e8f0 37%, #eef2f7 63%); background-size: 400% 100%;
       animation: sh 1.2s ease infinite; }
@@ -220,7 +225,9 @@
     });
     els.x = h('button', 'icon', '✕');
     els.x.addEventListener('click', closePanel);
-    bar.append(logo, els.word, els.spk, els.phon, els.gear, els.x); // the EN/DE switch is no longer shown (language is detected)
+    els.ld = h('span', 'ld'); // small spinner while the data is loading; fades in and out in 50 ms
+    els.ld.setAttribute('aria-hidden', 'true');
+    bar.append(logo, els.word, els.spk, els.phon, els.ld, els.gear, els.x); // the EN/DE switch is no longer shown (language is detected)
 
     els.fa = h('div', 'fa');
     els.faAlts = h('div', 'faalts');
@@ -455,6 +462,7 @@
     els.phon.textContent = '';
     els.fa.textContent = '\u00a0';
     els.fa.className = 'fa sk';
+    els.ld.classList.add('on');
     for (const k of ['faAlts', 'en', 'tr', 'defs', 'synh', 'syns', 'anth', 'ants', 'ai', 'foot']) els[k].textContent = '';
     for (const c of els.chips.children) c.classList.remove('on');
     state.rows = [];
@@ -501,6 +509,7 @@
         port = null;
         els.fa.className = 'fa';
         els.fa.textContent = '';
+        els.ld.classList.remove('on');
         els.syns.append(h('div', 'err', 'اکستنشن آپدیت شده؛ صفحه را رفرش کن.'));
         panel.style.display = 'block';
         fit();
@@ -747,6 +756,7 @@
         els.ai.append(h('div', 'aierr', 'Grok: ' + m.message));
         break;
       case 'done':
+        els.ld.classList.remove('on');
         releaseHold();
         for (const r of [...state.rows, ...state.antRows]) {
           r.fa.classList.remove('sk');
@@ -755,6 +765,7 @@
         els.fa.classList.remove('sk');
         break;
       case 'err':
+        els.ld.classList.remove('on');
         releaseHold();
         els.fa.className = 'fa';
         els.fa.textContent = '';
@@ -825,20 +836,53 @@
   const hexRgb = (hx) => [1, 3, 5].map((i) => parseInt(hx.slice(i, i + 2), 16));
   const HL_COLOR = {};
   function rebuildHL() {
-    for (const n of Object.keys(HL_ALPHA)) HL_COLOR[n] = [...hexRgb(hlCols[HL_KEY[n]]), HL_ALPHA[n]];
+    const k = hlCols.a || 1; // theme strength: dark-page palettes use a lower value, pale palettes a higher one
+    for (const n of Object.keys(HL_ALPHA)) HL_COLOR[n] = [...hexRgb(hlCols[HL_KEY[n]]), Math.min(0.9, HL_ALPHA[n] * k)];
   }
-  function setColors(obj) {
-    const next = { ...hlCols };
-    for (const k of Object.keys(next)) {
+  // Two palettes: one for light pages, one for dark pages (the dark one is optional). The page decides which is used.
+  const COL_KEYS = ['hover', 'pin', 'active', 'word', 'hword'];
+  const DEFAULT_LIGHT = { hover: '#fb923c', pin: '#facc15', active: '#facc15', word: '#22c55e', hword: '#f97316', a: 1 };
+  const DEFAULT_DARK = { hover: '#fb923c', pin: '#fbbf24', active: '#f59e0b', word: '#4ade80', hword: '#fdba74', a: 0.8 };
+  let colsLight = { ...DEFAULT_LIGHT };
+  let colsDark = { ...DEFAULT_DARK };
+  let pageDark = false;
+  function cleanCols(obj, base) {
+    const next = { ...base };
+    for (const k of COL_KEYS) {
       const v = obj && obj[k];
       if (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)) next[k] = v;
     }
-    hlCols = next;
+    const a = obj && Number(obj.a);
+    next.a = a > 0 ? Math.max(0.3, Math.min(1.6, a)) : base.a || 1;
+    return next;
+  }
+  function setColors(light, dark, isDefault) {
+    colsLight = isDefault ? { ...DEFAULT_LIGHT } : cleanCols(light, DEFAULT_LIGHT);
+    colsDark = isDefault ? { ...DEFAULT_DARK } : dark ? cleanCols(dark, colsLight) : null;
+    applyPalette(true);
+  }
+  function applyPalette(force) {
+    const use = pageDark && colsDark ? colsDark : colsLight;
+    if (!force && use === hlCols) return;
+    hlCols = use;
     rebuildHL();
     paintHL();
     if (hb) { hb.paths.hov.setAttribute('stroke', hlCols.hover); hb.paths.pin.setAttribute('stroke', hlCols.pin); }
-    dotSheet = null; // rebuilt with the new colour next time
-    if (dotOn) { dotOn = false; setDotCursor(true); }
+  }
+  // Is the page dark where the mouse is? Walk up from the element under the mouse to the first visible background.
+  function detectDark(x, y) {
+    try {
+      let el = document.elementFromPoint(x, y);
+      while (el && el !== document.documentElement.parentNode) {
+        const m = getComputedStyle(el).backgroundColor.match(/rgba?\(([^)]+)\)/);
+        if (m) {
+          const p = m[1].split(',').map((v) => parseFloat(v));
+          if (p.length < 4 || p[3] > 0.5) return 0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2] < 128;
+        }
+        el = el.parentElement;
+      }
+    } catch {}
+    return false;
   }
   rebuildHL();
   let hlStep = 0.134; // alpha per frame: the highlight fade lasts about half of the animation time
@@ -1171,6 +1215,8 @@
         return;
       }
       hov = s;
+      const dk = detectDark(lastMove.x, lastMove.y);
+      if (dk !== pageDark) { pageDark = dk; applyPalette(); }
       showHover();
     }
     updateHoverWord();

@@ -3,17 +3,48 @@ const say = (t, bad) => { $('msg').textContent = t; $('msg').style.color = bad ?
 
 const BOOLS = { langEn: true, langDe: true, showSyn: true, showAnt: true, autoTr: true, showFa: true, showEn: true, sentHover: true, hlPin: true, hlWord: true, hlActive: true };
 const HL_KEYS = [['hover', 'Sentence under the mouse'], ['hword', 'Word under the mouse'], ['pin', 'Sentence of the clicked word'], ['active', 'Sentence being translated'], ['word', 'Clicked word']];
+// Colours are picked per kind of highlight. "a" is the strength: pale colours need more, bright colours on dark pages less.
+// group: auto = one palette for light pages and one for dark pages (chosen from the page background); light / dark = for that kind of page only.
 const THEMES = {
-  default: { name: 'Default (orange / yellow / green)', hover: '#fb923c', hword: '#f97316', pin: '#facc15', active: '#facc15', word: '#22c55e' },
-  ocean: { name: 'Ocean', hover: '#38bdf8', hword: '#0ea5e9', pin: '#818cf8', active: '#6366f1', word: '#14b8a6' },
-  sunset: { name: 'Sunset', hover: '#fb7185', hword: '#e11d48', pin: '#fbbf24', active: '#f97316', word: '#a855f7' },
-  forest: { name: 'Forest', hover: '#86efac', hword: '#15803d', pin: '#bef264', active: '#4ade80', word: '#16a34a' },
-  pastel: { name: 'Pastel', hover: '#f9a8d4', hword: '#f472b6', pin: '#fde68a', active: '#fcd34d', word: '#a7f3d0' },
-  neon: { name: 'Neon', hover: '#22d3ee', hword: '#f43f5e', pin: '#e879f9', active: '#a3e635', word: '#fb923c' },
+  auto: { name: 'Auto: warm (follows the page: light or dark)', group: 'auto',
+    light: { hover: '#fb923c', hword: '#f97316', pin: '#facc15', active: '#facc15', word: '#22c55e', a: 1 },
+    dark: { hover: '#fb923c', hword: '#fdba74', pin: '#fbbf24', active: '#f59e0b', word: '#4ade80', a: 0.8 } },
+  autocool: { name: 'Auto: cool (follows the page: light or dark)', group: 'auto',
+    light: { hover: '#0ea5e9', hword: '#0369a1', pin: '#6366f1', active: '#4f46e5', word: '#0d9488', a: 1 },
+    dark: { hover: '#60a5fa', hword: '#93c5fd', pin: '#a78bfa', active: '#8b5cf6', word: '#34d399', a: 0.8 } },
+  sunset: { name: 'Sunset', group: 'light', light: { hover: '#f43f5e', hword: '#be123c', pin: '#f59e0b', active: '#ea580c', word: '#9333ea', a: 1 } },
+  forest: { name: 'Forest', group: 'light', light: { hover: '#4ade80', hword: '#166534', pin: '#a3e635', active: '#22c55e', word: '#15803d', a: 1.1 } },
+  lavender: { name: 'Lavender', group: 'light', light: { hover: '#c4b5fd', hword: '#7c3aed', pin: '#f0abfc', active: '#d946ef', word: '#8b5cf6', a: 1.2 } },
+  sand: { name: 'Sand (calm)', group: 'light', light: { hover: '#a8a29e', hword: '#57534e', pin: '#fcd34d', active: '#f59e0b', word: '#65a30d', a: 1.15 } },
+  contrast: { name: 'High contrast', group: 'light', light: { hover: '#fde047', hword: '#2563eb', pin: '#fb923c', active: '#ef4444', word: '#16a34a', a: 1.3 } },
+  midnight: { name: 'Midnight', group: 'dark', light: { hover: '#60a5fa', hword: '#93c5fd', pin: '#a78bfa', active: '#8b5cf6', word: '#34d399', a: 0.8 } },
+  ember: { name: 'Ember', group: 'dark', light: { hover: '#fb923c', hword: '#fdba74', pin: '#fbbf24', active: '#f59e0b', word: '#4ade80', a: 0.8 } },
+  aurora: { name: 'Aurora', group: 'dark', light: { hover: '#2dd4bf', hword: '#5eead4', pin: '#818cf8', active: '#6366f1', word: '#f472b6', a: 0.8 } },
+  neon: { name: 'Neon', group: 'dark', light: { hover: '#22d3ee', hword: '#f472b6', pin: '#e879f9', active: '#a3e635', word: '#fb923c', a: 0.75 } },
+  rosedark: { name: 'Rose', group: 'dark', light: { hover: '#fb7185', hword: '#fda4af', pin: '#fbbf24', active: '#f43f5e', word: '#a78bfa', a: 0.8 } },
+  mono: { name: 'Mono', group: 'dark', light: { hover: '#94a3b8', hword: '#e2e8f0', pin: '#fde047', active: '#facc15', word: '#4ade80', a: 0.8 } },
 };
+const GROUPS = { auto: 'Follows the page', light: 'For light pages', dark: 'For dark pages' };
+let curA = 1;
+function readCols() {
+  const cols = { a: curA };
+  for (const [k] of HL_KEYS) cols[k] = $('col_' + k).value;
+  return cols;
+}
+function setPickers(cols) {
+  for (const [k] of HL_KEYS) $('col_' + k).value = cols[k];
+  curA = cols.a || 1;
+  $('hlA').value = Math.round(curA * 100);
+  $('hlAval').textContent = Math.round(curA * 100) + '%';
+}
 function buildColourUi() {
   const sel = $('hlTheme');
-  for (const [id, t] of Object.entries(THEMES)) sel.append(new Option(t.name, id));
+  for (const [g, label] of Object.entries(GROUPS)) {
+    const og = document.createElement('optgroup');
+    og.label = label;
+    for (const [id, t] of Object.entries(THEMES)) if (t.group === g) og.append(new Option(t.name, id));
+    sel.append(og);
+  }
   sel.append(new Option('Custom', 'custom'));
   for (const [k, label] of HL_KEYS) {
     const l = document.createElement('label');
@@ -24,27 +55,35 @@ function buildColourUi() {
     l.append(i, label);
     $('hlPickers').append(l);
     i.addEventListener('change', async () => {
-      const cols = {};
-      for (const [kk] of HL_KEYS) cols[kk] = $('col_' + kk).value;
       sel.value = 'custom';
-      await chrome.storage.local.set({ hlTheme: 'custom', hlColors: cols });
+      await chrome.storage.local.set({ hlTheme: 'custom', hlColors: readCols() });
+      await chrome.storage.local.remove('hlColorsDark');
       say('Saved.');
     });
   }
+  $('hlA').addEventListener('input', () => { $('hlAval').textContent = $('hlA').value + '%'; });
+  $('hlA').addEventListener('change', async () => {
+    curA = Number($('hlA').value) / 100;
+    sel.value = 'custom';
+    await chrome.storage.local.set({ hlTheme: 'custom', hlColors: readCols() });
+    await chrome.storage.local.remove('hlColorsDark');
+    say('Saved.');
+  });
   sel.addEventListener('change', async () => {
     if (sel.value === 'custom') { await chrome.storage.local.set({ hlTheme: 'custom' }); say('Saved.'); return; }
     const t = THEMES[sel.value];
-    const cols = {};
-    for (const [k] of HL_KEYS) { cols[k] = t[k]; $('col_' + k).value = t[k]; }
-    await chrome.storage.local.set({ hlTheme: sel.value, hlColors: cols });
+    if (!t) return;
+    setPickers(t.light);
+    await chrome.storage.local.set({ hlTheme: sel.value, hlColors: t.light });
+    if (t.dark) await chrome.storage.local.set({ hlColorsDark: t.dark });
+    else await chrome.storage.local.remove('hlColorsDark');
     say('Saved.');
   });
 }
 function showColours(s) {
-  const theme = THEMES[s.hlTheme] ? s.hlTheme : s.hlColors ? 'custom' : 'default';
+  const theme = THEMES[s.hlTheme] ? s.hlTheme : s.hlColors ? 'custom' : 'auto';
   $('hlTheme').value = theme;
-  const cols = s.hlColors || THEMES.default;
-  for (const [k] of HL_KEYS) $('col_' + k).value = cols[k] || THEMES.default[k];
+  setPickers(s.hlColors || THEMES.auto.light);
 }
 
 async function load() {

@@ -2,6 +2,12 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.48
+A small spinner in the card header while the data is loading; it fades in and out in 50 ms (independent of the animation speed setting). Settings: unknown theme ids are ignored safely.
+
+## 1.3.47
+Highlight themes reworked: two Auto themes that switch between a light-page and a dark-page palette by looking at the page background, five more themes for light pages (Sunset, Forest, Lavender, Sand, High contrast) and five for dark pages (Midnight, Ember, Aurora, Neon, Rose, Mono). New strength slider; each palette has its own strength (pale colours stronger, bright colours on dark pages softer).
+
 ## 1.3.46
 The cursor over a sentence or word is a Windows-style arrow at 5% opacity (almost invisible); the highlight shows where the mouse is.
 

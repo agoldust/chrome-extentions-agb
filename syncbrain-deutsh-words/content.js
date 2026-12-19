@@ -102,7 +102,14 @@
     .panel.swapout > * { opacity: 0; }
     .panel.out { opacity: 0; pointer-events: none; }
     @keyframes pop { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
-    .bar { display: flex; align-items: center; gap: 8px; }
+    .head { display: flex; align-items: center; gap: 8px; background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 9px;
+      padding: 4px 6px 4px 8px; margin: -4px -4px 8px; }
+    .wordrow { display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center; }
+    .wordrow .word { flex: 0 1 auto; text-align: center; }
+    .mrow { display: flex; align-items: flex-start; gap: 14px; margin-top: 6px; }
+    .mrow > * { flex: 1 1 0; min-width: 0; margin-top: 0; min-height: 0; }
+    .mrow .enline { text-align: left; direction: ltr; }
+    .mrow .fa { text-align: right; direction: rtl; }
     .word.long { font-size: 14px; font-weight: 600; line-height: 1.35; }
     .word { min-width: 0; flex: 0 1 auto; overflow-wrap: anywhere; font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
     .phon { color: #6b7280; }
@@ -181,6 +188,7 @@
     @keyframes sh { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
     @media (prefers-color-scheme: dark) {
       .panel { background: #1e293b; color: #f1f5f9; border-color: #334155; }
+      .head { background: #0f172a; border-color: #334155; }
       .chips { background: #0f172a; } .icon:hover { background: #0f172a; }
       .fa, .rfa, .ex .f, .dfa { color: #a5b4fc; } .detail { background: #0f172a; border-color: #334155; } .den, .dd, .dalts { color: #cbd5e1; } .ex .s { color: #f1f5f9; } .ex { border-top-color: #334155; } .faalts, .enline, .ren, .defs .d { color: #cbd5e1; }
       .enline b { color: #67e8f9; } .row { border-top-color: #334155; } .syn { color: #f1f5f9; }
@@ -224,7 +232,8 @@
     panel = h('div', 'panel');
     applyShow();
 
-    const bar = h('div', 'bar');
+    const head = h('div', 'head');
+    const bar = h('div', 'wordrow');
     const logo = h('img', 'logo');
     logo.src = safeUrl('icons/icon48.png');
     logo.title = 'SyncBrain Words';
@@ -254,7 +263,7 @@
     els.x.addEventListener('click', closePanel);
     els.ld = h('span', 'ld'); // small spinner while the data is loading; fades in and out in 50 ms
     els.ld.setAttribute('aria-hidden', 'true');
-    bar.append(logo, els.word, els.spk, els.phon, els.ld, els.gear, els.x); // the EN/DE switch is no longer shown (language is detected)
+    bar.append(els.word, els.spk, els.phon); // the word, centred on its own line (the EN/DE switch is no longer shown: language is detected)
 
     els.fa = h('div', 'fa');
     els.faAlts = h('div', 'faalts');
@@ -271,8 +280,12 @@
     let ver = '';
     try { ver = ' v' + chrome.runtime.getManifest().version; } catch {}
     els.brand = h('span', 'brandtxt', 'SyncBrain Words' + ver);
-    bar.insertBefore(els.brand, els.word);
-    panel.append(bar, els.fa, els.faAlts, els.en, els.tr, els.defs, els.synh, els.syns, els.anth, els.ants, els.ai, els.foot);
+    // top strip = its own little card: icon, name + version, loading spinner, settings, close
+    head.append(logo, els.brand, els.ld, els.gear, els.x);
+    // meanings on one line: English on the left, Persian on the right
+    const mrow = h('div', 'mrow');
+    mrow.append(els.en, els.fa);
+    panel.append(head, bar, mrow, els.faAlts, els.tr, els.defs, els.synh, els.syns, els.anth, els.ants, els.ai, els.foot);
     const NS = 'http://www.w3.org/2000/svg';
     els.svg = document.createElementNS(NS, 'svg');
     els.svg.setAttribute('class', 'wire');

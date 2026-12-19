@@ -1138,8 +1138,9 @@
   }
 
   // While the mouse is over a sentence it turns into a dot, and the word under it is highlighted too.
+  // A Windows-style arrow, drawn at 5% opacity: over a sentence the pointer is almost invisible (the highlight shows where the mouse is).
   const dotCursor = () =>
-    'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'22\' height=\'16\'%3E%3Cdefs%3E%3Cfilter id=\'b\' x=\'-20%25\' y=\'-100%25\' width=\'140%25\' height=\'300%25\'%3E%3CfeGaussianBlur stdDeviation=\'1\'/%3E%3C/filter%3E%3C/defs%3E%3Crect x=\'3.8\' y=\'7.6\' width=\'16\' height=\'2.4\' rx=\'1.2\' fill=\'rgba(0,0,0,.35)\' filter=\'url(%23b)\'/%3E%3Crect x=\'3\' y=\'7\' width=\'16\' height=\'2\' rx=\'1\' fill=\'%23' + hlCols.hword.slice(1) + '\' fill-opacity=\'.65\' stroke=\'white\' stroke-opacity=\'.6\' stroke-width=\'.6\'/%3E%3C/svg%3E") 11 8, default';
+    'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'20\' height=\'24\'%3E%3Cg opacity=\'.05\'%3E%3Cpath d=\'M1.5 1.5v16l4.2-3.9 3 6.6 2.6-1.2-3-6.4h5.7z\' fill=\'white\' stroke=\'black\' stroke-width=\'1.2\' stroke-linejoin=\'round\'/%3E%3C/g%3E%3C/svg%3E") 1 1, default';
   let dotSheet = null;
   let dotOn = false;
   function setDotCursor(on) {

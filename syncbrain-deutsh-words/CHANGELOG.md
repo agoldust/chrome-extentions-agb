@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.46
+The cursor over a sentence or word is a Windows-style arrow at 5% opacity (almost invisible); the highlight shows where the mouse is.
+
 ## 1.3.45
 The cursor over sentences is a thin horizontal line (faded, with a soft shadow) instead of a vertical one.
 

@@ -430,6 +430,7 @@
     panel.style.left = p.left + 'px';
     panel.style.top = p.top + 'px';
     drawLink(p.side, p.left, tw, p.top, th);
+    lineAvoid(p.top + th);
   }
 
   function dropDetails() {
@@ -463,6 +464,7 @@
         if (els.svg) { els.svg.style.display = 'none'; els.svg.style.opacity = ''; els.svg.style.transition = ''; }
       }, animMs + 15);
     }
+    lineAvoid(null);
     clearActive();
   }
 
@@ -917,7 +919,8 @@
     lineHost.style.cssText = 'all:initial;position:fixed;left:0;right:0;bottom:0;z-index:2147483647;pointer-events:none;';
     const r = lineHost.attachShadow({ mode: 'closed' });
     const st = document.createElement('style');
-    st.textContent = `.l { box-sizing: border-box; margin: 0 auto 10px; width: fit-content; max-width: min(900px, calc(100vw - 24px)); padding: 4px 6px; border-radius: 10px;
+    st.textContent = `:host(.top) .l { margin: 10px auto 0; }
+      .l { box-sizing: border-box; margin: 0 auto 10px; width: fit-content; max-width: min(900px, calc(100vw - 24px)); padding: 4px 6px; border-radius: 10px;
       background: rgba(15,23,42,.92); color: #f1f5f9; font: 14px/1.5 "Segoe UI", Tahoma, system-ui, sans-serif; box-shadow: 0 6px 22px rgba(0,0,0,.3);
       opacity: 0; transform: translateY(6px); transition: opacity var(--t, 250ms) ease, transform var(--t, 250ms) ease; }
       .l.on { opacity: 1; transform: none; }
@@ -941,6 +944,19 @@
     lineHost.style.setProperty('--t', animMs + 'ms');
     (document.body || document.documentElement).append(lineHost);
     topLayer(lineHost);
+    lineAvoid(lineCardBottom);
+  }
+  // When the pop-up card reaches down into the area of the bottom translation line, the line moves to the top of the page
+  // (and goes back to the bottom when the card is gone or sits higher).
+  let lineCardBottom = null;
+  function lineAvoid(cardBottom) {
+    lineCardBottom = cardBottom;
+    if (!lineHost) return;
+    const zone = (lineEl ? lineEl.offsetHeight : 40) + 24;
+    const top = cardBottom != null && cardBottom > window.innerHeight - zone;
+    lineHost.classList.toggle('top', top);
+    lineHost.style.setProperty('top', top ? '0' : 'auto');
+    lineHost.style.setProperty('bottom', top ? 'auto' : '0');
   }
   function lineRefresh() {
     if (!lineEl) return;

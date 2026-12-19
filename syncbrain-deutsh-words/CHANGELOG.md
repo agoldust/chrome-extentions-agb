@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.60
+When the pop-up card reaches down into the area of the bottom translation line, the line moves to the top of the page; it goes back to the bottom when the card closes or sits higher.
+
 ## 1.3.59
 Bottom line: a sentence is never translated twice. The hovered sentence is hidden when the fixed row (selected text or clicked sentence) already contains it, also when the selection was made after hovering, and it comes back when the selection is cleared.
 

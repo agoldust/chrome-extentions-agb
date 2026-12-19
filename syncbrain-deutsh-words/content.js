@@ -66,7 +66,7 @@
       // each kind of highlight can be switched off in Settings; switching it off removes it at once
       if (c.hlColors || c.hlColorsDark || c.hlTheme) chrome.storage.local.get(['hlColors', 'hlColorsDark', 'hlTheme']).then((r) => setColors(r.hlColors, r.hlColorsDark, r.hlTheme === undefined && !r.hlColors));
       if (c.animMode || c.animMs) chrome.storage.local.get(['animMode', 'animMs']).then((r) => setAnim(r.animMode, r.animMs));
-      if (c.lineTr) { lineTr = c.lineTr.newValue !== false; if (!lineTr) lineHide(); }
+      if (c.lineTr) { lineTr = c.lineTr.newValue !== false; lineHide(); linePin(); }
       if (c.hlPin) { hlPin = c.hlPin.newValue !== false; if (!hlPin) setHL('slb-pin', null); }
       if (c.hlWord) { hlWord = c.hlWord.newValue !== false; if (!hlWord) setHL('slb-word', null); }
       if (c.hlActive) { hlActive = c.hlActive.newValue !== false; if (!hlActive) setHL('slb-active', null); }
@@ -888,56 +888,84 @@
     return false;
   }
   rebuildHL();
-  // ---- translation line at the bottom of the page (shows the hovered sentence in Persian / English) ----
-  let lineHost = null, lineEl = null, lineFa = null, lineEn = null, lineT = 0, lineKey = '';
+  // ---- translation line at the bottom of the page ----
+  // Two rows: the sentence you selected / clicked stays there (marked with the "pin" colour); the sentence under the mouse is shown
+  // below it while the mouse is on it (marked with the "hover" colour). Each row shows Persian and/or English.
+  let lineHost = null, lineEl = null;
+  const lineRows = {}; // slot -> { row, fa, en, text, t }
+  const lineMem = new Map();
   function lineBuild() {
     if (lineHost) return;
     lineHost = document.createElement('div');
     lineHost.style.cssText = 'all:initial;position:fixed;left:0;right:0;bottom:0;z-index:2147483646;pointer-events:none;';
     const r = lineHost.attachShadow({ mode: 'closed' });
     const st = document.createElement('style');
-    st.textContent = `.l { box-sizing: border-box; margin: 0 auto 10px; width: fit-content; max-width: min(900px, calc(100vw - 24px)); padding: 7px 14px; border-radius: 10px;
+    st.textContent = `.l { box-sizing: border-box; margin: 0 auto 10px; width: fit-content; max-width: min(900px, calc(100vw - 24px)); padding: 4px 6px; border-radius: 10px;
       background: rgba(15,23,42,.92); color: #f1f5f9; font: 14px/1.5 "Segoe UI", Tahoma, system-ui, sans-serif; box-shadow: 0 6px 22px rgba(0,0,0,.3);
       opacity: 0; transform: translateY(6px); transition: opacity var(--t, 250ms) ease, transform var(--t, 250ms) ease; }
       .l.on { opacity: 1; transform: none; }
+      .r { padding: 4px 10px; border-left: 3px solid var(--c, #facc15); border-radius: 2px; margin: 3px 0; }
+      .r[hidden] { display: none; }
       .fa { direction: rtl; text-align: right; font-family: Vazirmatn, Tahoma, "Segoe UI", sans-serif; color: #c7d2fe; }
       .en { direction: ltr; text-align: left; color: #a5f3fc; }
       .fa:empty, .en:empty { display: none; }
       .fa + .en { margin-top: 3px; }`;
     lineEl = document.createElement('div');
     lineEl.className = 'l';
-    lineFa = document.createElement('div'); lineFa.className = 'fa';
-    lineEn = document.createElement('div'); lineEn.className = 'en';
-    lineEl.append(lineFa, lineEn);
+    for (const slot of ['pin', 'hov']) {
+      const row = document.createElement('div'); row.className = 'r'; row.hidden = true;
+      const fa = document.createElement('div'); fa.className = 'fa';
+      const en = document.createElement('div'); en.className = 'en';
+      row.append(fa, en);
+      lineEl.append(row);
+      lineRows[slot] = { row, fa, en, text: '', t: 0 };
+    }
     r.append(st, lineEl);
     lineHost.style.setProperty('--t', animMs + 'ms');
     (document.body || document.documentElement).append(lineHost);
   }
-  function lineHide() {
-    clearTimeout(lineT);
-    lineKey = '';
-    if (lineEl) lineEl.classList.remove('on');
+  function lineRefresh() {
+    if (!lineEl) return;
+    const any = Object.values(lineRows).some((s) => !s.row.hidden);
+    lineEl.classList.toggle('on', any);
   }
-  function lineShow(range) {
-    clearTimeout(lineT);
-    if (!lineTr || (!showFa && !showEn)) { lineHide(); return; }
-    const text = range.toString().replace(/\s+/g, ' ').trim();
-    if (text.length < 2 || text.length > 500) { lineHide(); return; }
-    if (text === lineKey) return; // same sentence: keep what is shown
-    lineKey = text;
-    lineT = setTimeout(() => {
+  function lineSet(slot, text) {
+    if (!lineTr || (!showFa && !showEn)) text = '';
+    text = (text || '').replace(/\s+/g, ' ').trim();
+    if (text.length < 2 || text.length > 500) text = '';
+    if (slot === 'hov' && lineRows.pin && text && text === lineRows.pin.text) text = ''; // same as the fixed one: no second row
+    if (!text && !lineRows[slot]) return;
+    if (text) lineBuild();
+    const s = lineRows[slot];
+    if (!s) return;
+    clearTimeout(s.t);
+    if (text === s.text) return;
+    s.text = text;
+    if (!text) { s.row.hidden = true; lineRefresh(); return; }
+    s.row.style.setProperty('--c', slot === 'pin' ? hlCols.pin : hlCols.hover);
+    const show = (r) => {
+      if (s.text !== text) return;
+      if (!r || (!r.fa && !r.en)) { s.row.hidden = true; lineRefresh(); return; }
+      lineHost.style.setProperty('--t', animMs + 'ms');
+      s.fa.textContent = r.fa || '';
+      s.en.textContent = r.en || '';
+      s.row.hidden = false;
+      lineRefresh();
+    };
+    const key = (showFa ? 'f' : '-') + (showEn ? 'e' : '-') + text;
+    if (lineMem.has(key)) { show(lineMem.get(key)); return; }
+    s.t = setTimeout(() => {
       try {
         chrome.runtime.sendMessage({ type: 'lineTr', text, fa: showFa, en: showEn }).then((r) => {
-          if (lineKey !== text || !r || (!r.fa && !r.en)) { if (lineKey === text && lineEl) lineEl.classList.remove('on'); return; }
-          lineBuild();
-          lineHost.style.setProperty('--t', animMs + 'ms');
-          lineFa.textContent = r.fa || '';
-          lineEn.textContent = r.en || '';
-          lineEl.classList.add('on');
+          if (r) { if (lineMem.size > 100) lineMem.clear(); lineMem.set(key, r); }
+          show(r);
         }, () => {});
       } catch {}
-    }, 180);
+    }, slot === 'pin' ? 0 : 180);
   }
+  const lineHide = () => lineSet('hov', '');
+  const lineShow = (range) => lineSet('hov', range.toString());
+  const linePin = () => lineSet('pin', state.pin ? state.pin.toString() : '');
   let hlStep = 0.134; // alpha per frame: the highlight fade lasts about half of the animation time
   const hlAlpha = {};
   const hlRange = {};
@@ -1102,6 +1130,7 @@
     hideBracket('pin');
     state.pin = s ? s.range.cloneRange() : null;
     state.pinCard = !!cardOwned;
+    linePin();
     if (s && hasHL) {
       if (cardOwned) setHL('slb-active', state.pin);
       else setHL('slb-pin', state.pin);
@@ -1136,6 +1165,7 @@
     hideBracket('pin');
     state.pin = null;
     state.pinCard = false;
+    linePin();
     showHover();
   }
 

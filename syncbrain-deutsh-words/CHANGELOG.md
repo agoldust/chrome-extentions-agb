@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.88
+The word pair mark in the translated sentence now follows the SELECTED word only (a clicked word or a one-word selection), in the fixed row. Hovering a word no longer marks anything and the hover row is never marked.
+
 ## 1.3.87
 Faster lookups: a RAM layer sits in front of the local database. When the service worker wakes up it loads the 1500 newest saved answers (words and sentences) into memory, so repeated lookups no longer touch the database. The page-side sentence memory grew from 100 to 600 entries.
 

@@ -900,6 +900,7 @@
         selLine = LATIN.test(full) ? full : '';
         linePin();
         const text = selectedText();
+        lineWordHover(text && !/\s/.test(text) && text.length <= 40 && LATIN.test(text) ? text : '');
         if (!text || text.length > MAX_LEN || text.split(' ').length > MAX_WORDS || !LATIN.test(text)) return;
         if (text === state.text && panel && panel.style.display === 'block') return;
         const sel = window.getSelection();
@@ -1184,7 +1185,7 @@
     lineEl.classList.toggle('on', any);
     if (lineCard) lineAvoid(lineCard.bottom, lineCard.left, lineCard.right, lineCard.top); // text appeared/changed: check again
   }
-  // The word under the mouse is marked in the translated sentence: its own translation(s) are looked up (one small request,
+  // The word that is selected / clicked is marked in the translated sentence: its own translation(s) are looked up (one small request,
   // saved locally) and found in the Persian / English row.
   let markWord = '';
   let markCands = { fa: [], en: [] };
@@ -1225,7 +1226,7 @@
     return null;
   }
   function lineMarks() {
-    for (const slot of ['pin', 'hov']) {
+    for (const slot of ['pin']) {
       const r = lineRows[slot];
       if (!r) continue;
       const here = markWord && r.text && r.text.toLowerCase().includes(markWord.toLowerCase());
@@ -1533,7 +1534,6 @@
     lineHide();
     setHL('slb-hover', null);
     setHL('slb-hword', null);
-    lineWordHover('');
     setDotCursor(false);
     hideBracket('hov');
   }
@@ -1541,6 +1541,7 @@
     setHL('slb-active', null);
     setHL('slb-pin', null);
     setHL('slb-word', null);
+    lineWordHover('');
     hideBracket('pin');
     state.pin = null;
     state.pinCard = false;
@@ -1697,7 +1698,6 @@
     if (!hov || !lastMove) return;
     const w = wordAt(lastMove.x, lastMove.y);
     setHL('slb-hword', w ? w.range : null);
-    lineWordHover(w ? w.text : '');
     setDotCursor(true);
   }
   function updateHover() {
@@ -1752,6 +1752,7 @@
       if (!s) return;
       try { window.getSelection().removeAllRanges(); } catch {}
       setHL('slb-word', null);
+      lineWordHover('');
       state.range = s.range.cloneRange();
       state.fx = e.clientX;
       state.fy = e.clientY;
@@ -1819,6 +1820,7 @@
         state.auto = true;
         lookup(w.text, '');
         setHL('slb-word', w.range);
+        lineWordHover(w.text);
         pinFor(x, y, w.range);
       }, 280);
     },

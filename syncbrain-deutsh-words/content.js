@@ -14,7 +14,7 @@
   let port = null;
   const els = {};
   const detailPorts = new Set();
-  const state = { range: null, fx: 0, fy: 0, first: null, last: null, audio: '', text: '', lang: '', resLang: '', x: 0, my: 0, rows: [], antRows: [] };
+  const state = { range: null, fx: 0, fy: 0, first: null, last: null, all: null, audio: '', text: '', lang: '', resLang: '', x: 0, my: 0, rows: [], antRows: [] };
 
   try {
     chrome.storage.local.get('enabled').then((r) => { enabled = r.enabled !== false; });
@@ -142,9 +142,14 @@
     els.spk = h('button', 'icon', '🔊');
     els.spk.title = 'Pronounce (human recording when available)';
     els.spk.addEventListener('click', () => speak(state.text, state.audio));
+    els.gear = h('button', 'icon', '⚙');
+    els.gear.title = 'Settings';
+    els.gear.addEventListener('click', () => {
+      try { chrome.runtime.sendMessage({ type: 'openOptions' }); } catch {}
+    });
     els.x = h('button', 'icon', '✕');
     els.x.addEventListener('click', closePanel);
-    bar.append(logo, els.word, els.phon, els.chips, els.spk, els.x);
+    bar.append(logo, els.word, els.phon, els.chips, els.spk, els.gear, els.x);
 
     els.fa = h('div', 'fa');
     els.faAlts = h('div', 'faalts');
@@ -189,7 +194,7 @@
     } catch {}
     if (!rects.length) {
       const fb = { left: state.fx - 24, right: state.fx + 24, top: state.fy - 8, bottom: state.fy + 6 };
-      state.first = state.last = fb;
+      state.first = state.last = state.all = fb;
       return;
     }
     const span = (a) => ({
@@ -202,54 +207,88 @@
     const last = rects[rects.length - 1];
     state.first = span(rects.filter((r) => Math.abs(r.top - first.top) < 4));
     state.last = span(rects.filter((r) => Math.abs(r.top - last.top) < 4));
+    state.all = span(rects);
   }
 
   // A bracket under (or over) the selected word, with a wire from it to the card.
   function drawLink(side, left, w, top, hgt) {
-    if (side === 'none') {
-      els.svg.style.display = 'none';
-      return;
-    }
-    const r = side === 'below' ? state.last : state.first;
+    const r = side === 'above' ? state.first : state.last;
     const L = Math.max(0, r.left);
     const R = Math.min(window.innerWidth, r.right);
     const cx = (L + R) / 2;
-    const y0 = side === 'below' ? r.bottom + 1 : r.top - 1;
-    const y1 = side === 'below' ? y0 + 6 : y0 - 6;
-    const yEnd = side === 'below' ? top : top + hgt;
-    const ym = (y1 + yEnd) / 2;
-    const cx2 = Math.max(left + 16, Math.min(cx, left + w - 16));
-    els.path.setAttribute('d', `M${L} ${y0} V${y1} H${R} V${y0} M${cx} ${y1} V${ym} H${cx2} V${yEnd}`);
-    els.dot.setAttribute('cx', cx2);
-    els.dot.setAttribute('cy', yEnd);
+    let d;
+    let ex;
+    let ey;
+    if (side === 'below' || side === 'above') {
+      const y0 = side === 'below' ? r.bottom + 1 : r.top - 1;
+      const y1 = side === 'below' ? y0 + 6 : y0 - 6;
+      ey = side === 'below' ? top : top + hgt;
+      const ym = (y1 + ey) / 2;
+      ex = Math.max(left + 16, Math.min(cx, left + w - 16));
+      d = `M${L} ${y0} V${y1} H${R} V${y0} M${cx} ${y1} V${ym} H${ex} V${ey}`;
+    } else {
+      const y0 = r.bottom + 1;
+      const y1 = y0 + 6;
+      ey = Math.max(top + 14, Math.min(y1 + 12, top + hgt - 14));
+      ex = side === 'right' ? left : left + w;
+      d = `M${L} ${y0} V${y1} H${R} V${y0} M${cx} ${y1} V${ey} H${ex}`;
+    }
+    els.path.setAttribute('d', d);
+    els.dot.setAttribute('cx', ex);
+    els.dot.setAttribute('cy', ey);
     els.svg.style.display = 'block';
+  }
+
+  // The card never covers the selected word: below it, else to the right, else to the left, else above.
+  function computePlacement(sel, vw, vh, hn, w) {
+    const M = 8;
+    const SIDE = 26;
+    const { first, last, all } = sel;
+    const availBelow = vh - M - (last.bottom + GAP);
+    const availAbove = first.top - GAP - M;
+    const wRight = vw - M - (all.right + SIDE);
+    const wLeft = all.left - SIDE - M;
+    const want = Math.min(hn, 360);
+    let side;
+    let width = w;
+    if (availBelow >= want) side = 'below';
+    else if (wRight >= w) side = 'right';
+    else if (wLeft >= w) side = 'left';
+    else if (availAbove >= want) side = 'above';
+    else if (Math.max(availBelow, availAbove) >= 140) side = availBelow >= availAbove ? 'below' : 'above';
+    else {
+      side = wRight >= wLeft ? 'right' : 'left';
+      width = Math.max(240, Math.min(w, Math.max(wRight, wLeft)));
+    }
+    let left;
+    let top;
+    let maxH;
+    if (side === 'below' || side === 'above') {
+      maxH = Math.min(hn, side === 'below' ? availBelow : availAbove);
+      left = Math.max(M, Math.min(last.left - 8, vw - width - M));
+      top = side === 'below' ? last.bottom + GAP : first.top - GAP - maxH;
+    } else {
+      maxH = Math.min(hn, vh - 2 * M);
+      top = Math.max(M, Math.min(all.top - 10, vh - maxH - M));
+      left = side === 'right' ? all.right + SIDE : all.left - SIDE - width;
+      left = Math.max(M, Math.min(left, vw - width - M));
+    }
+    return { side, left, top, maxH, width };
   }
 
   function fit() {
     if (!panel || panel.style.display === 'none') return;
     computeSel();
+    panel.style.width = '';
+    panel.style.maxHeight = 'none';
+    const hn = panel.offsetHeight;
     const w = panel.offsetWidth;
-    const hgt = panel.offsetHeight;
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const below = state.last;
-    const above = state.first;
-    const left = Math.max(8, Math.min(below.left - 8, vw - w - 8));
-    let top;
-    let side;
-    if (below.bottom + GAP + hgt <= vh - 8) {
-      top = below.bottom + GAP;
-      side = 'below';
-    } else if (above.top - GAP - hgt >= 8) {
-      top = above.top - GAP - hgt;
-      side = 'above';
-    } else {
-      top = Math.max(8, Math.min(below.bottom + GAP, vh - hgt - 8));
-      side = top >= below.bottom + 10 ? 'below' : 'none';
-    }
-    panel.style.left = left + 'px';
-    panel.style.top = top + 'px';
-    drawLink(side, left, w, top, hgt);
+    const p = computePlacement(state, window.innerWidth, window.innerHeight, hn, w);
+    if (p.width !== w) panel.style.width = p.width + 'px';
+    panel.style.maxHeight = p.maxH + 'px';
+    panel.style.left = p.left + 'px';
+    panel.style.top = p.top + 'px';
+    drawLink(p.side, p.left, p.width, p.top, Math.min(hn, p.maxH));
   }
 
   function dropDetails() {

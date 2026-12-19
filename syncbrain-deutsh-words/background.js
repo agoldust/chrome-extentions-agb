@@ -249,6 +249,10 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onConnect) {
     });
   });
 
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (msg?.type === 'openOptions') chrome.runtime.openOptionsPage();
+  });
+
   // Pronunciation: human recording (English, Free Dictionary) -> Google Translate voice -> browser voice.
   async function ensureOffscreen() {
     try {

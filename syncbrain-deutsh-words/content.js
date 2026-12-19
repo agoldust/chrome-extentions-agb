@@ -214,10 +214,11 @@
     els.svg.setAttribute('class', 'wire');
     els.path = document.createElementNS(NS, 'path');
     for (const [k, v] of Object.entries({ fill: 'none', stroke: '#6366f1', 'stroke-width': '1.8',
-      'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) els.path.setAttribute(k, v);
+      'stroke-linecap': 'round', 'stroke-linejoin': 'round', style: 'transition:stroke .3s ease' })) els.path.setAttribute(k, v);
     els.dot = document.createElementNS(NS, 'circle');
     els.dot.setAttribute('r', '3');
     els.dot.setAttribute('fill', '#6366f1');
+    els.dot.setAttribute('style', 'transition:fill .3s ease');
     els.svg.append(els.path, els.dot);
     root.append(style, els.svg, panel);
     document.documentElement.appendChild(host);
@@ -686,27 +687,66 @@
   let moveTimer = 0;
   const MAX_SENT = 600;
 
+
+  // Highlight colours fade in and out (::highlight cannot use CSS transitions, so the alpha is animated here).
+  const HL_COLOR = {
+    'slb-hover': [251, 146, 60, 0.3],
+    'slb-pin': [250, 204, 21, 0.4],
+    'slb-active': [250, 204, 21, 0.7],
+    'slb-word': [34, 197, 94, 0.45],
+  };
+  const hlAlpha = {};
+  const hlRange = {};
+  const hlTarget = {};
+  let hlSheet = null;
+  let hlRaf = 0;
   if (hasHL) {
     try {
-      const sheet = new CSSStyleSheet();
-      sheet.replaceSync(
-        '::highlight(slb-hover){background-color:rgba(251,146,60,.3);}' +
-          '::highlight(slb-pin){background-color:rgba(250,204,21,.4);}' +
-          '::highlight(slb-active){background-color:rgba(250,204,21,.7);}' +
-          '::highlight(slb-word){background-color:rgba(34,197,94,.45);}'
-      );
-      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+      hlSheet = new CSSStyleSheet();
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, hlSheet];
     } catch {}
   }
-
+  function paintHL() {
+    if (!hlSheet) return;
+    let css = '';
+    for (const [n, col] of Object.entries(HL_COLOR)) {
+      css += `::highlight(${n}){background-color:rgba(${col[0]},${col[1]},${col[2]},${((hlAlpha[n] || 0) * col[3]).toFixed(3)});}`;
+    }
+    try { hlSheet.replaceSync(css); } catch {}
+  }
+  function stepHL() {
+    hlRaf = 0;
+    let busy = false;
+    for (const n of Object.keys(HL_COLOR)) {
+      const a = hlAlpha[n] || 0;
+      const t = hlTarget[n] || 0;
+      if (a === t) continue;
+      const next = a < t ? Math.min(t, a + 0.14) : Math.max(t, a - 0.14);
+      hlAlpha[n] = next;
+      if (next === 0) {
+        globalThis.CSS.highlights.delete(n);
+        hlRange[n] = null;
+      }
+      if (next !== t) busy = true;
+    }
+    paintHL();
+    if (busy) hlRaf = requestAnimationFrame(stepHL);
+  }
   function setHL(name, range) {
     if (!hasHL) return;
     if (range) {
       const hl = new Highlight(range);
       hl.priority = name === 'slb-word' ? 2 : name === 'slb-active' ? 1 : 0;
+      const old = hlRange[name];
+      const changed = !old || !hlAlpha[name] || !sameRange(old, range);
+      hlRange[name] = range;
       globalThis.CSS.highlights.set(name, hl);
+      if (changed) hlAlpha[name] = 0; // a new sentence/word fades in
+      hlTarget[name] = 1;
+    } else {
+      hlTarget[name] = 0;
     }
-    else globalThis.CSS.highlights.delete(name);
+    if (!hlRaf) hlRaf = requestAnimationFrame(stepHL);
   }
   // One bracket per text line. Inner line ends get an arrow head instead of a tick, so a sentence that wraps
   // onto the next line reads as one continuous bracket.
@@ -760,6 +800,7 @@
         const path = document.createElementNS(NS, 'path');
         for (const [a, v] of Object.entries({ fill: 'none', stroke: k === 'hov' ? '#fb923c' : '#facc15', 'stroke-width': '2.2',
           'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) path.setAttribute(a, v);
+        path.setAttribute('style', 'transition:opacity .25s ease,stroke .25s ease;opacity:0;');
         svg.append(path);
         paths[k] = path;
       }
@@ -769,10 +810,16 @@
     }
     let rects = [];
     try { rects = Array.from(range.getClientRects()).filter((r) => r.width > 1 && r.height > 1); } catch {}
-    hb.paths[slot].setAttribute('d', rects.length ? bracketPath(groupLines(rects), -1, dy) : '');
+    const p = hb.paths[slot];
+    if (rects.length) {
+      p.setAttribute('d', bracketPath(groupLines(rects), -1, dy));
+      p.style.opacity = '1';
+    } else {
+      p.style.opacity = '0';
+    }
   }
   function hideBracket(slot) {
-    if (hb) hb.paths[slot].setAttribute('d', '');
+    if (hb) hb.paths[slot].style.opacity = '0';
   }
   function hoverBracket(range) {
     sentBracket('hov', range, 0);
@@ -791,7 +838,9 @@
       hideBracket('hov');
     } else {
       setHL('slb-hover', hov.range);
-      hoverBracket(hov.range);
+      // while a word is selected/clicked, sentences are only highlighted, no bracket under them
+      if (state.pin && !state.pinCard) hideBracket('hov');
+      else hoverBracket(hov.range);
     }
   }
   // The sentence of the word that is being translated stays highlighted while its card is open.
@@ -804,15 +853,12 @@
     state.pinCard = !!cardOwned;
     if (s && hasHL) {
       if (cardOwned) setHL('slb-active', state.pin);
-      else if (sentHover) {
-        setHL('slb-pin', state.pin);
-        sentBracket('pin', state.pin, 7);
-      }
+      else if (sentHover) setHL('slb-pin', state.pin);
     }
     showHover();
   }
   function drawPin() {
-    if (state.pin && !state.pinCard && sentHover) sentBracket('pin', state.pin, 7);
+    // (the pinned sentence of a selected word has no bracket; nothing to redraw)
   }
   function pinFor(x, y, range) {
     let s = sentenceAt(x, y);

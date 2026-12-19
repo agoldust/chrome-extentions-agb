@@ -950,6 +950,7 @@
   // When the pop-up card reaches down into the area of the bottom translation line, the line steps aside: to the free space on
   // the left of the card (or on its right) so both stay where they are; only when neither side has room (at least 260 px)
   // the line moves to the top of the page. It slides there (FLIP) and goes back to the bottom when the card is gone.
+  let lineOrderTop = null;
   let lineCard = null; // { bottom, left, right } of the card, or null
   function lineAvoid(bottom, left, right) {
     lineCard = bottom == null ? null : { bottom, left, right };
@@ -966,6 +967,13 @@
     const visible = lineEl && lineEl.classList.contains('on');
     const r0 = visible ? lineEl.getBoundingClientRect() : null;
     lineHost.classList.toggle('top', mode === 'top');
+    // the selected / clicked row sits on the outer edge (bottom of the page, or top when the line is at the top);
+    // the hovered sentence is shown on the inner side of it
+    const atTop = mode === 'top';
+    if (lineOrderTop !== atTop && lineRows.pin && lineRows.hov) {
+      lineOrderTop = atTop;
+      lineEl.append(...(atTop ? [lineRows.pin.row, lineRows.hov.row] : [lineRows.hov.row, lineRows.pin.row]));
+    }
     st.setProperty('top', mode === 'top' ? '0' : 'auto');
     st.setProperty('bottom', mode === 'top' ? 'auto' : '0');
     st.setProperty('left', mode === 'right' ? lineCard.right + 12 + 'px' : mode === 'left' ? '12px' : '0');

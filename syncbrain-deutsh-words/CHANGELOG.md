@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.64
+Bottom line row order: with the line at the bottom the selected/clicked text is the lowest row and the hovered sentence appears above it; with the line at the top the selected text is the top row and the hovered sentence appears below it.
+
 ## 1.3.63
 Bottom translation line: every row now has a soft background in the same colour as its left stripe (zebra look), so the selected/clicked row and the hovered row are easy to tell apart.
 

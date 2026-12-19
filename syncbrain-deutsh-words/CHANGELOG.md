@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.49
+Translation line at the bottom of the page: hovering a sentence shows its Persian and/or English translation (follows the Persian/English switches; the source language is skipped). Can be switched off in Settings (lineTr).
+
 ## 1.3.48
 A small spinner in the card header while the data is loading; it fades in and out in 50 ms (independent of the animation speed setting). Settings: unknown theme ids are ignored safely.
 

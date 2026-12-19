@@ -254,6 +254,26 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onConnect) {
     if (msg?.type === 'openOptions') chrome.runtime.openOptionsPage();
   });
 
+  // Translation line at the bottom of the page: one sentence -> Persian and/or English (source language is skipped).
+  const lineCache = new Map();
+  chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+    if (msg?.type !== 'lineTr' || typeof msg.text !== 'string') return;
+    const text = msg.text.slice(0, 500);
+    const key = (msg.fa ? 'f' : '-') + (msg.en ? 'e' : '-') + text;
+    if (lineCache.has(key)) { sendResponse(lineCache.get(key)); return; }
+    (async () => {
+      const first = await gtx(text, 'auto', msg.fa ? 'fa' : 'en');
+      const src = first.src || '';
+      const out = { src, fa: '', en: '' };
+      if (msg.fa && src !== 'fa') out.fa = first.main;
+      if (msg.en && src !== 'en') out.en = msg.fa ? (await gtx(text, 'auto', 'en')).main : first.main;
+      if (lineCache.size > 200) lineCache.clear();
+      lineCache.set(key, out);
+      return out;
+    })().then(sendResponse, () => sendResponse(null));
+    return true;
+  });
+
   // Pronunciation: human recording (English, Free Dictionary) -> Google Translate voice -> browser voice.
   async function ensureOffscreen() {
     try {

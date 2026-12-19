@@ -13,6 +13,7 @@
   let autoTr = true;
   let animMs = 250;
   let hlCols = { hover: '#fb923c', pin: '#facc15', active: '#facc15', word: '#22c55e', hword: '#f97316', a: 1 };
+  let lineTr = true;
   let hlPin = true;
   let hlWord = true;
   let hlActive = true;
@@ -37,13 +38,14 @@
   const state = { trLines: {}, range: null, fx: 0, fy: 0, first: null, last: null, all: null, audio: '', text: '', lang: '', resLang: '', x: 0, my: 0, rows: [], antRows: [] };
 
   try {
-    chrome.storage.local.get(['enabled', 'sentHover', 'showFa', 'showEn', 'autoTr', 'hlPin', 'hlWord', 'hlActive', 'animMode', 'animMs', 'hlColors', 'hlColorsDark', 'hlTheme']).then((r) => {
+    chrome.storage.local.get(['enabled', 'sentHover', 'showFa', 'showEn', 'autoTr', 'hlPin', 'lineTr', 'hlWord', 'hlActive', 'animMode', 'animMs', 'hlColors', 'hlColorsDark', 'hlTheme']).then((r) => {
       enabled = r.enabled !== false;
       sentHover = r.sentHover !== false;
       showFa = r.showFa !== false;
       showEn = r.showEn !== false;
       autoTr = r.autoTr !== false;
       hlPin = r.hlPin !== false;
+      lineTr = r.lineTr !== false;
       hlWord = r.hlWord !== false;
       hlActive = r.hlActive !== false;
       setAnim(r.animMode, r.animMs);
@@ -64,6 +66,7 @@
       // each kind of highlight can be switched off in Settings; switching it off removes it at once
       if (c.hlColors || c.hlColorsDark || c.hlTheme) chrome.storage.local.get(['hlColors', 'hlColorsDark', 'hlTheme']).then((r) => setColors(r.hlColors, r.hlColorsDark, r.hlTheme === undefined && !r.hlColors));
       if (c.animMode || c.animMs) chrome.storage.local.get(['animMode', 'animMs']).then((r) => setAnim(r.animMode, r.animMs));
+      if (c.lineTr) { lineTr = c.lineTr.newValue !== false; if (!lineTr) lineHide(); }
       if (c.hlPin) { hlPin = c.hlPin.newValue !== false; if (!hlPin) setHL('slb-pin', null); }
       if (c.hlWord) { hlWord = c.hlWord.newValue !== false; if (!hlWord) setHL('slb-word', null); }
       if (c.hlActive) { hlActive = c.hlActive.newValue !== false; if (!hlActive) setHL('slb-active', null); }
@@ -885,6 +888,56 @@
     return false;
   }
   rebuildHL();
+  // ---- translation line at the bottom of the page (shows the hovered sentence in Persian / English) ----
+  let lineHost = null, lineEl = null, lineFa = null, lineEn = null, lineT = 0, lineKey = '';
+  function lineBuild() {
+    if (lineHost) return;
+    lineHost = document.createElement('div');
+    lineHost.style.cssText = 'all:initial;position:fixed;left:0;right:0;bottom:0;z-index:2147483646;pointer-events:none;';
+    const r = lineHost.attachShadow({ mode: 'closed' });
+    const st = document.createElement('style');
+    st.textContent = `.l { box-sizing: border-box; margin: 0 auto 10px; width: fit-content; max-width: min(900px, calc(100vw - 24px)); padding: 7px 14px; border-radius: 10px;
+      background: rgba(15,23,42,.92); color: #f1f5f9; font: 14px/1.5 "Segoe UI", Tahoma, system-ui, sans-serif; box-shadow: 0 6px 22px rgba(0,0,0,.3);
+      opacity: 0; transform: translateY(6px); transition: opacity var(--t, 250ms) ease, transform var(--t, 250ms) ease; }
+      .l.on { opacity: 1; transform: none; }
+      .fa { direction: rtl; text-align: right; font-family: Vazirmatn, Tahoma, "Segoe UI", sans-serif; color: #c7d2fe; }
+      .en { direction: ltr; text-align: left; color: #a5f3fc; }
+      .fa:empty, .en:empty { display: none; }
+      .fa + .en { margin-top: 3px; }`;
+    lineEl = document.createElement('div');
+    lineEl.className = 'l';
+    lineFa = document.createElement('div'); lineFa.className = 'fa';
+    lineEn = document.createElement('div'); lineEn.className = 'en';
+    lineEl.append(lineFa, lineEn);
+    r.append(st, lineEl);
+    lineHost.style.setProperty('--t', animMs + 'ms');
+    (document.body || document.documentElement).append(lineHost);
+  }
+  function lineHide() {
+    clearTimeout(lineT);
+    lineKey = '';
+    if (lineEl) lineEl.classList.remove('on');
+  }
+  function lineShow(range) {
+    clearTimeout(lineT);
+    if (!lineTr || (!showFa && !showEn)) { lineHide(); return; }
+    const text = range.toString().replace(/\s+/g, ' ').trim();
+    if (text.length < 2 || text.length > 500) { lineHide(); return; }
+    if (text === lineKey) return; // same sentence: keep what is shown
+    lineKey = text;
+    lineT = setTimeout(() => {
+      try {
+        chrome.runtime.sendMessage({ type: 'lineTr', text, fa: showFa, en: showEn }).then((r) => {
+          if (lineKey !== text || !r || (!r.fa && !r.en)) { if (lineKey === text && lineEl) lineEl.classList.remove('on'); return; }
+          lineBuild();
+          lineHost.style.setProperty('--t', animMs + 'ms');
+          lineFa.textContent = r.fa || '';
+          lineEn.textContent = r.en || '';
+          lineEl.classList.add('on');
+        }, () => {});
+      } catch {}
+    }, 180);
+  }
   let hlStep = 0.134; // alpha per frame: the highlight fade lasts about half of the animation time
   const hlAlpha = {};
   const hlRange = {};
@@ -1070,6 +1123,7 @@
   }
   function clearHover() {
     hov = null;
+    lineHide();
     setHL('slb-hover', null);
     setHL('slb-hword', null);
     setDotCursor(false);
@@ -1215,6 +1269,7 @@
         return;
       }
       hov = s;
+      lineShow(s.range);
       const dk = detectDark(lastMove.x, lastMove.y);
       if (dk !== pageDark) { pageDark = dk; applyPalette(); }
       showHover();

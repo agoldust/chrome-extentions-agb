@@ -1,7 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const say = (t, bad) => { $('msg').textContent = t; $('msg').style.color = bad ? '#b91c1c' : '#047857'; };
 
-const BOOLS = { langEn: true, langDe: true, showSyn: true, showAnt: true, autoTr: true, showFa: true, showEn: true, sentHover: true, hlPin: true, hlWord: true, hlActive: true };
+const BOOLS = { langEn: true, langDe: true, showSyn: true, showAnt: true, autoTr: true, showFa: true, showEn: true, sentHover: true, lineTr: true, hlPin: true, hlWord: true, hlActive: true };
 const HL_KEYS = [['hover', 'Sentence under the mouse'], ['hword', 'Word under the mouse'], ['pin', 'Sentence of the clicked word'], ['active', 'Sentence being translated'], ['word', 'Clicked word']];
 // Colours are picked per kind of highlight. "a" is the strength: pale colours need more, bright colours on dark pages less.
 // group: auto = one palette for light pages and one for dark pages (chosen from the page background); light / dark = for that kind of page only.

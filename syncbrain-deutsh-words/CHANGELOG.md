@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.85
+Hovering a sentence adds its row to the bottom translation line at once, in a loading state (spinner + shimmer bar); the translation replaces it when it arrives. Already-known sentences show instantly; if the translation fails the row disappears.
+
 ## 1.3.84
 Sentence detection fix: a line break (<br>) or a different block element (list item, table cell, nested div, heading) now always ends a sentence, so the highlighted sentence no longer swallows the previous or the next one.
 

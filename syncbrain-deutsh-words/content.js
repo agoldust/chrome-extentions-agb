@@ -1025,6 +1025,13 @@
       .fa { direction: rtl; text-align: right; font-family: var(--fa-font, Vazirmatn, Tahoma, "Segoe UI", sans-serif); color: var(--fa-color, #ffffff); font-size: var(--fa-size, 16.5px); font-weight: var(--fa-weight, 600); }
       .en { direction: ltr; text-align: left; font-family: var(--en-font, "Segoe UI", Tahoma, system-ui, sans-serif); color: var(--en-color, #7dd3fc); font-size: var(--en-size, 15px); font-weight: var(--en-weight, 500); }
       .fa:empty, .en:empty { display: none; }
+      .sp { display: none; align-items: center; gap: 8px; min-height: 24px; }
+      .r.wait .sp { display: flex; }
+      .r.wait .fa, .r.wait .en { display: none; }
+      .sp i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); border-top-color: var(--c, #facc15); animation: spin .8s linear infinite; }
+      .sp b { flex: 1; max-width: 220px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, rgba(255,255,255,.08), rgba(255,255,255,.28), rgba(255,255,255,.08)); background-size: 200% 100%; animation: shim 1.2s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @keyframes shim { from { background-position: 100% 0; } to { background-position: 0 0; } }
       .fa + .en { margin-top: 3px; }`;
     lineEl = document.createElement('div');
     lineEl.className = 'l';
@@ -1032,7 +1039,9 @@
       const row = document.createElement('div'); row.className = 'r'; row.hidden = true;
       const fa = document.createElement('div'); fa.className = 'fa';
       const en = document.createElement('div'); en.className = 'en';
-      row.append(fa, en);
+      const sp = document.createElement('div'); sp.className = 'sp';
+      sp.append(document.createElement('i'), document.createElement('b'));
+      row.append(sp, fa, en);
       if (slot === 'pin') {
         // read aloud: the selected / clicked text is spoken in its own language
         const spk = document.createElement('button');
@@ -1253,10 +1262,11 @@
     if (text === s.text) return;
     s.text = text;
     if (slot === 'pin') lineSet('hov', hovWant); // the fixed row changed: check the hover row again
-    if (!text) { s.row.hidden = true; lineRefresh(); return; }
+    if (!text) { s.row.classList.remove('wait'); s.row.hidden = true; lineRefresh(); return; }
     s.row.style.setProperty('--c', slot === 'pin' ? hlCols.pin : hlCols.hover);
     const show = (r) => {
       if (s.text !== text) return;
+      s.row.classList.remove('wait');
       if (!r || (!r.fa && !r.en)) { s.row.hidden = true; lineRefresh(); return; }
       lineHost.style.setProperty('--t', animMs + 'ms');
       s.fa.textContent = r.fa || '';
@@ -1267,14 +1277,21 @@
     };
     const key = (showFa ? 'f' : '-') + (showEn ? 'e' : '-') + text;
     if (lineMem.has(key)) { show(lineMem.get(key)); return; }
+    // the row appears at once in a loading state; the text replaces it when the translation arrives
+    s.fa.textContent = '';
+    s.en.textContent = '';
+    s.row.classList.add('wait');
+    lineHost.style.setProperty('--t', animMs + 'ms');
+    s.row.hidden = false;
+    lineRefresh();
     s.t = setTimeout(() => {
       try {
         chrome.runtime.sendMessage({ type: 'lineTr', text, fa: showFa, en: showEn }).then((r) => {
           if (r) { if (lineMem.size > 100) lineMem.clear(); lineMem.set(key, r); }
           show(r);
-        }, () => {});
-      } catch {}
-    }, slot === 'pin' ? 0 : 180);
+        }, () => { if (s.text === text) { s.row.classList.remove('wait'); s.row.hidden = true; lineRefresh(); } });
+      } catch { s.row.classList.remove('wait'); s.row.hidden = true; lineRefresh(); }
+    }, slot === 'pin' ? 0 : 60);
   }
   const lineHide = () => lineSet('hov', '');
   const lineShow = (range) => lineSet('hov', range.toString());

@@ -71,9 +71,10 @@
       background: #fff; color: #111827; border: 1px solid #e5e7eb; border-radius: 12px;
       box-shadow: 0 12px 34px rgba(15,23,42,.28);
       font: 13px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
-      direction: ltr; text-align: left; animation: pop .08s ease-out;
+      direction: ltr; text-align: left; animation: pop .25s ease-out; transition: opacity .25s ease;
     }
     .panel::-webkit-scrollbar { display: none; }
+    .panel.out { opacity: 0; pointer-events: none; }
     @keyframes pop { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
     .bar { display: flex; align-items: center; gap: 8px; }
     .word.long { font-size: 14px; font-weight: 600; line-height: 1.35; }
@@ -359,12 +360,21 @@
     detailPorts.clear();
   }
 
+  let outT = 0;
   function closePanel() {
     dropDetails();
     try { if (port) port.disconnect(); } catch {}
     port = null;
-    if (panel) panel.style.display = 'none';
-    if (els.svg) els.svg.style.display = 'none';
+    // quick fade-out (about 1/4 s), then really hide
+    if (panel && panel.style.display === 'block') {
+      panel.classList.add('out');
+      if (els.svg) { els.svg.style.transition = 'opacity .25s ease'; els.svg.style.opacity = '0'; }
+      clearTimeout(outT);
+      outT = setTimeout(() => {
+        if (panel) { panel.style.display = 'none'; panel.classList.remove('out'); }
+        if (els.svg) { els.svg.style.display = 'none'; els.svg.style.opacity = ''; els.svg.style.transition = ''; }
+      }, 260);
+    }
     clearActive();
   }
 
@@ -391,8 +401,12 @@
 
   let glideT = 0;
   function lookup(text, lang) {
-    const wasOpen = !!panel && panel.style.display === 'block';
+    const wasOpen = !!panel && panel.style.display === 'block' && !panel.classList.contains('out');
     ensureUi();
+    // reopened while fading out: cancel the fade-out
+    clearTimeout(outT);
+    panel.classList.remove('out');
+    els.svg.style.opacity = ''; els.svg.style.transition = '';
     // a card that is already open glides (card + bracket + wire) to the next word instead of jumping
     panel.classList.toggle('glide', wasOpen);
     els.svg.classList.toggle('glide', wasOpen);

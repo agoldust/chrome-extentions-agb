@@ -522,8 +522,11 @@
         panel.classList.toggle('wide', !!m.phrase);
         // whole-sentence lookups are yellow (like the highlight); single words stay indigo
         panel.classList.toggle('sentence', !!m.phrase);
-        els.path.setAttribute('stroke', m.phrase ? '#d97706' : '#6366f1');
-        els.dot.setAttribute('fill', m.phrase ? '#d97706' : '#6366f1');
+        // the bracket always has the colour of the highlight it belongs to:
+        // yellow = sentence, green = clicked word, blue = word the user selected (the browser's own selection colour)
+        const bc = m.phrase ? '#facc15' : state.auto ? '#22c55e' : '#3b82f6';
+        els.path.setAttribute('stroke', bc);
+        els.dot.setAttribute('fill', bc);
         // a whole sentence is already on the page (underlined), so the card does not repeat it
         els.word.textContent = m.phrase ? 'Sentence' : m.word;
         els.word.classList.toggle('long', !m.phrase && m.word.length > 30);
@@ -654,6 +657,9 @@
         state.fy = y;
         state.auto = false;
         lookup(text, '');
+        pinFor(x, y, state.range);
+        lastMove = { x, y };
+        if (!moveTimer) moveTimer = setTimeout(updateHover, 70);
       }, 20);
     },
     true
@@ -684,7 +690,8 @@
     try {
       const sheet = new CSSStyleSheet();
       sheet.replaceSync(
-        '::highlight(slb-hover){background-color:rgba(250,204,21,.4);}' +
+        '::highlight(slb-hover){background-color:rgba(251,146,60,.3);}' +
+          '::highlight(slb-pin){background-color:rgba(250,204,21,.4);}' +
           '::highlight(slb-active){background-color:rgba(250,204,21,.7);}' +
           '::highlight(slb-word){background-color:rgba(34,197,94,.45);}'
       );
@@ -718,13 +725,13 @@
     return lines.sort((a, b) => a.top - b.top);
   }
   // opts.skip: index of a line that is drawn elsewhere (its own marks are added, not its bar)
-  function bracketPath(lines, skip) {
+  function bracketPath(lines, skip, dy = 0) {
     let d = '';
     const n = lines.length;
     lines.forEach((l, i) => {
       const L = Math.max(0, l.left);
       const R = Math.min(window.innerWidth, l.right);
-      const y0 = l.bottom + 1;
+      const y0 = l.bottom + 1 + dy;
       const y1 = y0 + 6;
       if (i !== skip) {
         d += `M${L} ${i === 0 ? y0 : y1}`;
@@ -738,37 +745,98 @@
     return d;
   }
 
-  // Small separate overlay: an amber bracket under the sentence that is highlighted (no card needed yet).
+  // Small separate overlay with two amber brackets: one under the sentence the mouse is over ("hov") and one under
+  // the sentence of the word that was clicked / selected ("pin"). So up to two sentences are highlighted at once.
   let hb = null;
-  function hoverBracket(range) {
+  function sentBracket(slot, range, dy) {
     if (!hb) {
       const hostEl = document.createElement('div');
       hostEl.style.cssText = 'all:initial;position:fixed;left:0;top:0;width:0;height:0;z-index:2147483646;pointer-events:none;';
       const NS = 'http://www.w3.org/2000/svg';
       const svg = document.createElementNS(NS, 'svg');
       svg.setAttribute('style', 'position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;overflow:visible;');
-      const path = document.createElementNS(NS, 'path');
-      for (const [k, v] of Object.entries({ fill: 'none', stroke: '#d97706', 'stroke-width': '1.8',
-        'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) path.setAttribute(k, v);
-      svg.append(path);
+      const paths = {};
+      for (const k of ['hov', 'pin']) {
+        const path = document.createElementNS(NS, 'path');
+        for (const [a, v] of Object.entries({ fill: 'none', stroke: k === 'hov' ? '#fb923c' : '#facc15', 'stroke-width': '2.2',
+          'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) path.setAttribute(a, v);
+        svg.append(path);
+        paths[k] = path;
+      }
       hostEl.attachShadow({ mode: 'closed' }).append(svg);
       document.documentElement.appendChild(hostEl);
-      hb = { hostEl, svg, path };
+      hb = { hostEl, svg, paths };
     }
     let rects = [];
     try { rects = Array.from(range.getClientRects()).filter((r) => r.width > 1 && r.height > 1); } catch {}
-    if (!rects.length) { hb.svg.style.display = 'none'; return; }
-    hb.path.setAttribute('d', bracketPath(groupLines(rects), -1));
-    hb.svg.style.display = 'block';
+    hb.paths[slot].setAttribute('d', rects.length ? bracketPath(groupLines(rects), -1, dy) : '');
+  }
+  function hideBracket(slot) {
+    if (hb) hb.paths[slot].setAttribute('d', '');
+  }
+  function hoverBracket(range) {
+    sentBracket('hov', range, 0);
+  }
+  function sameRange(a, b) {
+    try {
+      return a.compareBoundaryPoints(Range.START_TO_START, b) === 0 && a.compareBoundaryPoints(Range.END_TO_END, b) === 0;
+    } catch {
+      return false;
+    }
+  }
+  function showHover() {
+    if (!hov) return;
+    if (state.pin && sameRange(hov.range, state.pin)) {
+      setHL('slb-hover', null);
+      hideBracket('hov');
+    } else {
+      setHL('slb-hover', hov.range);
+      hoverBracket(hov.range);
+    }
+  }
+  // The sentence of the word that is being translated stays highlighted while its card is open.
+  // cardOwned: the card itself is the sentence translation (it draws its own bracket).
+  function setPin(s, cardOwned) {
+    setHL('slb-pin', null);
+    setHL('slb-active', null);
+    hideBracket('pin');
+    state.pin = s ? s.range.cloneRange() : null;
+    state.pinCard = !!cardOwned;
+    if (s && hasHL) {
+      if (cardOwned) setHL('slb-active', state.pin);
+      else if (sentHover) {
+        setHL('slb-pin', state.pin);
+        sentBracket('pin', state.pin, 7);
+      }
+    }
+    showHover();
+  }
+  function drawPin() {
+    if (state.pin && !state.pinCard && sentHover) sentBracket('pin', state.pin, 7);
+  }
+  function pinFor(x, y, range) {
+    let s = sentenceAt(x, y);
+    if (!s && range) {
+      try {
+        const r = Array.from(range.getClientRects()).find((q) => q.width > 1 && q.height > 1);
+        if (r) s = sentenceAt(r.left + Math.min(r.width / 2, 20), r.top + r.height / 2);
+      } catch {}
+    }
+    setPin(s, false);
   }
   function clearHover() {
     hov = null;
     setHL('slb-hover', null);
-    if (hb) hb.svg.style.display = 'none';
+    hideBracket('hov');
   }
   function clearActive() {
     setHL('slb-active', null);
+    setHL('slb-pin', null);
     setHL('slb-word', null);
+    hideBracket('pin');
+    state.pin = null;
+    state.pinCard = false;
+    showHover();
   }
 
   function caretAt(x, y) {
@@ -869,15 +937,6 @@
   function updateHover() {
     moveTimer = 0;
     if (!lastMove || !enabled || !sentHover || !hasHL) return;
-    // while an auto-opened card is showing, the sentence stays highlighted next to the word
-    if (panel && panel.style.display === 'block' && !state.auto) {
-      clearHover();
-      return;
-    }
-    if (window.getSelection().toString()) {
-      clearHover();
-      return;
-    }
     if (hov && inRects(hov.range, lastMove.x, lastMove.y)) return;
     const s = sentenceAt(lastMove.x, lastMove.y);
     if (!s) {
@@ -885,26 +944,29 @@
       return;
     }
     hov = s;
-    setHL('slb-hover', s.range);
-    hoverBracket(s.range);
+    showHover();
   }
 
   document.addEventListener(
     'mousemove',
     (e) => {
       if (!enabled || !sentHover || !hasHL) return;
-      if (host && e.composedPath().includes(host) && state.auto && panel && panel.style.display === 'block') return;
-      if (e.buttons || (host && e.composedPath().includes(host))) {
-        clearHover();
-        return;
-      }
+      if (e.buttons || (host && e.composedPath().includes(host))) return; // keep what is highlighted
+
       lastMove = { x: e.clientX, y: e.clientY };
       if (!moveTimer) moveTimer = setTimeout(updateHover, 70);
     },
     true
   );
   document.addEventListener('mouseleave', clearHover);
-  window.addEventListener('scroll', () => { if (hov) clearHover(); }, true);
+  let scrollT = 0;
+  window.addEventListener('scroll', () => {
+    if (hov) clearHover();
+    drawPin();
+    clearTimeout(scrollT);
+    scrollT = setTimeout(updateHover, 120);
+  }, true);
+  window.addEventListener('resize', drawPin);
   // (a plain click on a word keeps the sentence highlight; dragging a selection clears it via mousemove)
 
   // Double-click: the whole sentence under the mouse is translated (instead of just the double-clicked word).
@@ -917,14 +979,13 @@
       const s = sentenceAt(e.clientX, e.clientY);
       if (!s) return;
       try { window.getSelection().removeAllRanges(); } catch {}
-      clearHover();
       setHL('slb-word', null);
-      setHL('slb-active', s.range);
       state.range = s.range.cloneRange();
       state.fx = e.clientX;
       state.fy = e.clientY;
       state.auto = false;
       lookup(s.text, '');
+      setPin(s, true);
     },
     true
   );
@@ -979,6 +1040,7 @@
         state.auto = true;
         lookup(w.text, '');
         setHL('slb-word', w.range);
+        pinFor(x, y, w.range);
       }, 280);
     },
     true

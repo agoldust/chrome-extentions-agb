@@ -161,7 +161,8 @@
     .wire.glide circle { transition: cx calc(var(--t, 250ms) * 1.12) ease, cy calc(var(--t, 250ms) * 1.12) ease, fill calc(var(--t, 250ms) * 1.2) ease; }
     .panel.wide .word { overflow-wrap: break-word; }
     .nofa .fa, .nofa .faalts, .nofa .rfa, .nofa .dfa, .nofa .dalts, .nofa .ex .f { display: none; }
-    .noen .enline, .noen .ren, .noen .den { display: none; }
+    .noen .enline[data-c="en"], .noen .ren, .noen .den { display: none; }
+    .panel.sentence.noen .trs:not(:has(.enline:not([data-c="en"]))) { display: none; }
     .nofa .row { grid-template-columns: 24px 110px 1fr; }
     .noen .row { grid-template-columns: 24px 110px 1fr; }
     .nofa.noen .row { grid-template-columns: 24px 1fr; }
@@ -314,6 +315,7 @@
     els.fa = h('div', 'fa');
     els.faAlts = h('div', 'faalts');
     els.en = h('div', 'enline');
+    els.en.dataset.c = 'en';
     els.tr = h('div', 'trs');
     els.defs = h('div', 'defs');
     els.synh = h('div', 'synh');
@@ -778,6 +780,7 @@
           for (const code of ['en', 'de']) {
             if (code === m.lang) continue;
             const line = h('div', 'enline sk', '\u00a0');
+            line.dataset.c = code;
             state.trLines[code] = line;
             els.tr.append(line);
           }

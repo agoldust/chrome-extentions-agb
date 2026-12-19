@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.90
+Sentence card: with the English translation switched off, the empty English strip (with its background) under the Persian translation is gone. The whole translation block disappears when nothing is left in it; only the English line is hidden, a German line (for English sentences) stays.
+
 ## 1.3.89
 Rows of the translation line now fade out as a whole (text and background together, the row collapses smoothly) instead of vanishing at once, and fade in when they return. Applies to the hovered and the fixed row, also when a language is switched off and nothing is left to show.
 

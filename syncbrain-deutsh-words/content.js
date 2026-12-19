@@ -39,8 +39,9 @@
   const state = { trLines: {}, range: null, fx: 0, fy: 0, first: null, last: null, all: null, audio: '', text: '', lang: '', resLang: '', x: 0, my: 0, rows: [], antRows: [] };
 
   try {
-    chrome.storage.local.get(['enabled', 'sentHover', 'showFa', 'showEn', 'autoTr', 'hlPin', 'lineTr', 'hlWord', 'hlActive', 'animMode', 'animMs', 'hlColors', 'hlColorsDark', 'hlTheme', 'hlOp', 'curOp']).then((r) => {
+    chrome.storage.local.get(['enabled', 'sentHover', 'showFa', 'showEn', 'autoTr', 'hlPin', 'lineTr', 'hlWord', 'hlActive', 'animMode', 'animMs', 'hlColors', 'hlColorsDark', 'hlTheme', 'hlOp', 'curOp', 'lineStyle']).then((r) => {
       setCursorOp(r.curOp);
+      setLineStyle(r.lineStyle);
       hlOp = Number.isFinite(Number(r.hlOp)) && r.hlOp !== undefined ? Math.max(0.1, Math.min(2, Number(r.hlOp) / 100)) : 1;
       enabled = r.enabled !== false;
       sentHover = r.sentHover !== false;
@@ -70,6 +71,7 @@
       if (c.hlColors || c.hlColorsDark || c.hlTheme) chrome.storage.local.get(['hlColors', 'hlColorsDark', 'hlTheme']).then((r) => setColors(r.hlColors, r.hlColorsDark, r.hlTheme === undefined && !r.hlColors));
       if (c.animMode || c.animMs) chrome.storage.local.get(['animMode', 'animMs']).then((r) => setAnim(r.animMode, r.animMs));
       if (c.curOp) setCursorOp(c.curOp.newValue);
+      if (c.lineStyle) setLineStyle(c.lineStyle.newValue);
       if (c.hlOp) { hlOp = Math.max(0.1, Math.min(2, Number(c.hlOp.newValue) / 100 || 1)); rebuildHL(); paintHL(); }
       if (c.lineTr) { lineTr = c.lineTr.newValue !== false; lineHide(); linePin(); }
       if (c.hlPin) { hlPin = c.hlPin.newValue !== false; if (!hlPin) setHL('slb-pin', null); }
@@ -921,15 +923,15 @@
     const st = document.createElement('style');
     st.textContent = `:host(.top) .l { margin: 10px auto 0; }
       :host(.side) .l { max-width: 100%; }
-      .l { box-sizing: border-box; margin: 0 auto 10px; width: fit-content; max-width: calc(100% - 24px); padding: 4px 6px; border-radius: 10px;
-      background: rgba(8,13,26,.97); color: #f8fafc; font: 15px/1.55 "Segoe UI", Tahoma, system-ui, sans-serif; box-shadow: 0 6px 22px rgba(0,0,0,.3);
+      .l { box-sizing: border-box; margin: 0 auto 10px; width: fit-content; max-width: calc(100% - 24px); padding: 4px 6px; border-radius: var(--radius, 10px);
+      background: var(--bg, rgba(8,13,26,.97)); color: #f8fafc; font: 15px/1.55 "Segoe UI", Tahoma, system-ui, sans-serif; box-shadow: 0 6px 22px rgba(0,0,0,.3);
       opacity: 0; transform: translateY(6px); transition: opacity var(--t, 250ms) ease, transform var(--t, 250ms) ease; }
       .l.on { opacity: 1; transform: none; }
       .r { padding: 4px 10px; border-left: 3px solid var(--c, #facc15); border-radius: 2px; margin: 3px 0;
-        background: color-mix(in srgb, var(--c, #facc15) 20%, transparent); transition: background-color var(--t, 250ms) ease; }
+        background: color-mix(in srgb, var(--c, #facc15) var(--tint, 20%), transparent); transition: background-color var(--t, 250ms) ease; }
       .r[hidden] { display: none; }
-      .fa { direction: rtl; text-align: right; font-family: Vazirmatn, Tahoma, "Segoe UI", sans-serif; color: #ffffff; font-size: 16.5px; font-weight: 600; }
-      .en { direction: ltr; text-align: left; color: #7dd3fc; font-weight: 500; }
+      .fa { direction: rtl; text-align: right; font-family: var(--fa-font, Vazirmatn, Tahoma, "Segoe UI", sans-serif); color: var(--fa-color, #ffffff); font-size: var(--fa-size, 16.5px); font-weight: var(--fa-weight, 600); }
+      .en { direction: ltr; text-align: left; font-family: var(--en-font, "Segoe UI", Tahoma, system-ui, sans-serif); color: var(--en-color, #7dd3fc); font-size: var(--en-size, 15px); font-weight: var(--en-weight, 500); }
       .fa:empty, .en:empty { display: none; }
       .fa + .en { margin-top: 3px; }`;
     lineEl = document.createElement('div');
@@ -946,11 +948,44 @@
     lineHost.style.setProperty('--t', animMs + 'ms');
     (document.body || document.documentElement).append(lineHost);
     topLayer(lineHost);
+    applyLineStyle();
     lineAvoid(lineCard && lineCard.bottom, lineCard && lineCard.left, lineCard && lineCard.right, lineCard && lineCard.top);
   }
   // When the pop-up card reaches down into the area of the bottom translation line, the line steps aside: to the free space on
   // the left of the card (or on its right) so both stay where they are; only when neither side has room (at least 260 px)
   // the line moves to the top of the page. It slides there (FLIP) and goes back to the bottom when the card is gone.
+  // Style of the translation line chosen in Settings (font, size, weight, colours, background, row tint, corner radius)
+  let lineStyle = null;
+  function setLineStyle(o) {
+    lineStyle = o && typeof o === 'object' ? o : null;
+    applyLineStyle();
+  }
+  function applyLineStyle() {
+    if (!lineHost) return;
+    const st = lineHost.style;
+    const keys = ['--fa-font', '--en-font', '--fa-size', '--en-size', '--fa-weight', '--en-weight', '--fa-color', '--en-color', '--bg', '--tint', '--radius'];
+    const o = lineStyle;
+    if (!o) { for (const k of keys) st.removeProperty(k); return; }
+    const font = (v) => (typeof v === 'string' && /^[\w\s,"'()-]{1,160}$/.test(v) ? v : null);
+    const num = (v, lo, hi) => (Number.isFinite(Number(v)) ? Math.max(lo, Math.min(hi, Number(v))) : null);
+    const col = (v) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : null);
+    const set = (k, v) => (v == null ? st.removeProperty(k) : st.setProperty(k, v));
+    set('--fa-font', font(o.faFont));
+    set('--en-font', font(o.enFont));
+    const fs = num(o.faSize, 10, 40), es = num(o.enSize, 10, 40);
+    set('--fa-size', fs == null ? null : fs + 'px');
+    set('--en-size', es == null ? null : es + 'px');
+    const fw = num(o.faWeight, 100, 900), ew = num(o.enWeight, 100, 900);
+    set('--fa-weight', fw == null ? null : String(fw));
+    set('--en-weight', ew == null ? null : String(ew));
+    set('--fa-color', col(o.faColor));
+    set('--en-color', col(o.enColor));
+    const bg = col(o.bg), op = num(o.bgOp, 20, 100);
+    set('--bg', bg ? 'rgba(' + [1, 3, 5].map((i) => parseInt(bg.slice(i, i + 2), 16)).join(',') + ',' + (op == null ? 97 : op) / 100 + ')' : null);
+    const tint = num(o.tint, 0, 50), rad = num(o.radius, 0, 24);
+    set('--tint', tint == null ? null : tint + '%');
+    set('--radius', rad == null ? null : rad + 'px');
+  }
   let lineOrderTop = null;
   let lineCard = null; // { bottom, left, right } of the card, or null
   // The line chooses its place only when the card has settled: its position and size are the same as 300 ms ago and the data

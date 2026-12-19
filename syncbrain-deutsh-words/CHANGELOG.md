@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.73
+Settings: new card 'Translation text' to style the translation line at the bottom/top of the page: font, size, weight and colour for the Persian and the English text, background colour and opacity, row tint (zebra) and corner radius, with a live preview and a Reset button. Changes apply to open pages at once.
+
 ## 1.3.72
 Bottom/top translation line uses as much width as it can: no 900 px limit any more, it grows with the text up to the full page width (less 12 px each side), or up to the whole free space when it sits beside the card.
 

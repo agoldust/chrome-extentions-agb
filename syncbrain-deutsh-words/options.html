@@ -19,12 +19,17 @@
   #msg { position: fixed; right: 18px; bottom: 16px; min-height: 0; padding: 0; font-weight: 600; }
   #msg:empty { display: none; }
   .nav-tabs-lite a { color: #94a3b8; text-decoration: none; font-size: 13px; margin-right: 14px; }
+  .lsprev { border-radius: 10px; padding: 8px; background: #475569; }
+  .lsrow { padding: 4px 10px; border-left: 3px solid #facc15; border-radius: 2px; }
+  .lsgrid { display: grid; grid-template-columns: 90px 1fr 80px 120px 56px; gap: 6px; align-items: center; }
+  .lshead { font-size: 13px; color: #cbd5e1; }
+  .form-control-color { width: 46px; height: 30px; padding: 2px; }
   .nav-tabs-lite a:hover { color: #e2e8f0; }
 </style>
 </head>
 <body>
   <h1 class="h4 d-flex align-items-center gap-2 mb-1"><img src="icons/icon48.png" alt="">SyncBrain Words <span class="text-secondary fs-6 fw-normal">Settings</span></h1>
-  <nav class="nav-tabs-lite mb-3"><a href="#g-lang">Languages</a><a href="#g-show">What to show</a><a href="#g-hl">Highlights</a><a href="#g-col">Colours</a><a href="#g-cur">Cursor</a><a href="#g-anim">Animation</a><a href="#g-about">About</a></nav>
+  <nav class="nav-tabs-lite mb-3"><a href="#g-lang">Languages</a><a href="#g-show">What to show</a><a href="#g-hl">Highlights</a><a href="#g-col">Colours</a><a href="#g-line">Translation text</a><a href="#g-cur">Cursor</a><a href="#g-anim">Animation</a><a href="#g-about">About</a></nav>
 
   <div class="cols">
   <section class="card mb-3"><div class="card-header fw-semibold"><span id="g-lang">Languages</span></div><div class="card-body vstack gap-2">
@@ -51,6 +56,26 @@
     <div id="hlPickers"></div>
     <div class="d-flex align-items-center gap-2"><label class="form-label mb-0" for="hlA">Highlight opacity</label><input type="range" class="form-range w-50" id="hlA" min="10" max="200" step="5" value="100"><span id="hlAval">100%</span></div>
     <div class="form-text">Pick a theme or change any colour yourself (the theme then becomes "Custom"). "Auto" themes switch between a light-page and a dark-page palette by themselves. Opacity makes every highlight more or less see-through (100% is the theme's own value). Brackets use the same colours.</div>
+  </div></section>
+  <section class="card mb-3"><div class="card-header fw-semibold"><span id="g-line">Translation text (bottom / top line)</span></div><div class="card-body vstack gap-2">
+    <div id="lsPreview" class="lsprev"><div class="lsrow"><div class="lsfa" dir="rtl">این یک نمونه‌ی ترجمه‌ی جمله است.</div><div class="lsen">This is a sample of the translated sentence.</div></div></div>
+    <div class="lsgrid">
+      <div class="lshead">Persian text</div>
+      <select id="ls_faFont" class="form-select form-select-sm"></select>
+      <input type="number" id="ls_faSize" class="form-control form-control-sm" min="10" max="40" step="0.5" title="Size (px)">
+      <select id="ls_faWeight" class="form-select form-select-sm"></select>
+      <input type="color" id="ls_faColor" class="form-control form-control-color">
+      <div class="lshead">English text</div>
+      <select id="ls_enFont" class="form-select form-select-sm"></select>
+      <input type="number" id="ls_enSize" class="form-control form-control-sm" min="10" max="40" step="0.5" title="Size (px)">
+      <select id="ls_enWeight" class="form-select form-select-sm"></select>
+      <input type="color" id="ls_enColor" class="form-control form-control-color">
+    </div>
+    <div class="form-text">Per line: font, size in px, weight and colour.</div>
+    <div class="d-flex align-items-center gap-2"><label class="form-label mb-0" for="ls_bg">Background</label><input type="color" id="ls_bg" class="form-control form-control-color"><input type="range" class="form-range w-50" id="ls_bgOp" min="20" max="100" step="1"><span id="ls_bgOpV"></span></div>
+    <div class="d-flex align-items-center gap-2"><label class="form-label mb-0" for="ls_tint">Row tint (zebra)</label><input type="range" class="form-range w-50" id="ls_tint" min="0" max="50" step="1"><span id="ls_tintV"></span></div>
+    <div class="d-flex align-items-center gap-2"><label class="form-label mb-0" for="ls_radius">Corner radius</label><input type="range" class="form-range w-50" id="ls_radius" min="0" max="24" step="1"><span id="ls_radiusV"></span></div>
+    <div><button id="lsReset" class="btn btn-sm btn-outline-secondary">Reset to default</button></div>
   </div></section>
   <section class="card mb-3"><div class="card-header fw-semibold"><span id="g-cur">Mouse cursor over sentences</span></div><div class="card-body vstack gap-2">
     <div class="d-flex align-items-center gap-2"><label class="form-label mb-0" for="curOp">Cursor opacity</label><input type="range" class="form-range w-50" id="curOp" min="0" max="100" step="1" value="15"><span id="curOpVal">15%</span></div>

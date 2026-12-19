@@ -126,3 +126,69 @@ for (const k of Object.keys(BOOLS)) {
 
 buildColourUi();
 load();
+
+// ---- Style of the translation line (bottom / top of the page) ----
+const LS_DEFAULT = {
+  faFont: 'Vazirmatn, Tahoma, "Segoe UI", sans-serif', enFont: '"Segoe UI", Tahoma, system-ui, sans-serif',
+  faSize: 16.5, enSize: 15, faWeight: 600, enWeight: 500, faColor: '#ffffff', enColor: '#7dd3fc',
+  bg: '#080d1a', bgOp: 97, tint: 20, radius: 10,
+};
+const LS_FONTS = [
+  ['Vazirmatn (Persian)', 'Vazirmatn, Tahoma, "Segoe UI", sans-serif'], ['Segoe UI', '"Segoe UI", Tahoma, system-ui, sans-serif'],
+  ['Tahoma', 'Tahoma, "Segoe UI", sans-serif'], ['Arial', 'Arial, Helvetica, sans-serif'], ['Verdana', 'Verdana, Geneva, sans-serif'],
+  ['Georgia (serif)', 'Georgia, "Times New Roman", serif'], ['Times New Roman', '"Times New Roman", Times, serif'],
+  ['Consolas (mono)', 'Consolas, "Courier New", monospace'], ['System default', 'system-ui, -apple-system, sans-serif'],
+];
+const LS_WEIGHTS = [[400, 'Normal'], [500, 'Medium'], [600, 'Semi-bold'], [700, 'Bold']];
+const LS_IDS = ['faFont', 'enFont', 'faSize', 'enSize', 'faWeight', 'enWeight', 'faColor', 'enColor', 'bg', 'bgOp', 'tint', 'radius'];
+function lsRead() {
+  const v = {};
+  for (const k of LS_IDS) {
+    const el = $('ls_' + k);
+    v[k] = el.type === 'number' || el.type === 'range' || /Weight$/.test(k) ? Number(el.value) : el.value;
+  }
+  return v;
+}
+function lsPreview(v) {
+  const hex = v.bg.replace('#', '');
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const p = $('lsPreview');
+  p.style.background = 'rgba(' + r + ',' + g + ',' + b + ',' + v.bgOp / 100 + ')';
+  p.style.borderRadius = v.radius + 'px';
+  const row = p.querySelector('.lsrow');
+  row.style.background = 'color-mix(in srgb, #facc15 ' + v.tint + '%, transparent)';
+  const fa = p.querySelector('.lsfa');
+  const en = p.querySelector('.lsen');
+  Object.assign(fa.style, { fontFamily: v.faFont, fontSize: v.faSize + 'px', fontWeight: v.faWeight, color: v.faColor });
+  Object.assign(en.style, { fontFamily: v.enFont, fontSize: v.enSize + 'px', fontWeight: v.enWeight, color: v.enColor });
+  $('ls_bgOpV').textContent = v.bgOp + '%';
+  $('ls_tintV').textContent = v.tint + '%';
+  $('ls_radiusV').textContent = v.radius + ' px';
+}
+function lsSet(v) {
+  for (const k of LS_IDS) $('ls_' + k).value = v[k];
+  lsPreview(lsRead());
+}
+function lsBuild() {
+  for (const id of ['faFont', 'enFont']) for (const [n, val] of LS_FONTS) $('ls_' + id).append(new Option(n, val));
+  for (const id of ['faWeight', 'enWeight']) for (const [val, n] of LS_WEIGHTS) $('ls_' + id).append(new Option(n, val));
+  for (const k of LS_IDS) {
+    const el = $('ls_' + k);
+    el.addEventListener('input', () => lsPreview(lsRead()));
+    el.addEventListener('change', async () => {
+      await chrome.storage.local.set({ lineStyle: lsRead() });
+      say('Saved.');
+    });
+  }
+  $('lsReset').addEventListener('click', async () => {
+    lsSet(LS_DEFAULT);
+    await chrome.storage.local.remove('lineStyle');
+    say('Saved.');
+  });
+}
+async function lsLoad() {
+  const s = await chrome.storage.local.get('lineStyle');
+  lsSet({ ...LS_DEFAULT, ...(s.lineStyle || {}) });
+}
+lsBuild();
+lsLoad();

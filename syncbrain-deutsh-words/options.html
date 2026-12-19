@@ -27,11 +27,15 @@
   /* the milliseconds box belongs to "Custom": otherwise it fades out and cannot be reached or clicked (Bootstrap's d-flex !important beats display:none, so visibility is used) */
   #animMsWrap { transition: opacity .2s ease, visibility .2s; }
   #animMsWrap.off { opacity: 0; visibility: hidden; pointer-events: none; }
+  /* Persian texts: each paragraph runs right-to-left by itself, the switches and sliders keep their place */
+  html[lang=fa] .form-check-label, html[lang=fa] .form-text, html[lang=fa] .card-header span, html[lang=fa] .form-label, html[lang=fa] .lshead { unicode-bidi: plaintext; text-align: start; }
+  #uiLangWrap { margin-left: auto; }
   .nav-tabs-lite a:hover { color: #e2e8f0; }
 </style>
 </head>
 <body>
-  <h1 class="h4 d-flex align-items-center gap-2 mb-1"><img src="icons/icon48.png" alt="">SyncBrain Words <span class="text-secondary fs-6 fw-normal">Settings</span></h1>
+  <h1 class="h4 d-flex align-items-center gap-2 mb-1"><img src="icons/icon48.png" alt="">SyncBrain Words <span class="text-secondary fs-6 fw-normal">Settings</span>
+    <label id="uiLangWrap" class="d-flex align-items-center gap-2 fs-6 fw-normal"><span>Interface language</span><select id="uiLang" class="form-select form-select-sm w-auto"><option value="en" data-noi18n>English</option><option value="fa" data-noi18n>فارسی</option><option value="de" data-noi18n>Deutsch</option></select></label></h1>
   <nav class="nav-tabs-lite mb-3"><a href="#g-lang">Languages</a><a href="#g-show">What to show</a><a href="#g-hl">Highlights</a><a href="#g-col">Colours</a><a href="#g-line">Translation text</a><a href="#g-cur">Cursor</a><a href="#g-anim">Animation</a><a href="#g-about">About</a></nav>
 
   <div class="cols">
@@ -101,6 +105,7 @@
   </div></section>
   </div>
   <div id="msg"></div>
+  <script src="i18n.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

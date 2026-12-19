@@ -1,5 +1,7 @@
 const $ = (id) => document.getElementById(id);
-const say = (t, bad) => { $('msg').textContent = t; $('msg').style.color = bad ? '#f87171' : '#4ade80'; };
+let uiLang = 'en';
+const tr = (t) => SBI18N.t(t, uiLang);
+const say = (t, bad) => { $('msg').textContent = tr(t); $('msg').style.color = bad ? '#f87171' : '#4ade80'; };
 
 const BOOLS = { langEn: true, langDe: true, showSyn: true, showAnt: true, autoTr: true, showFa: true, showEn: true, sentHover: true, lineTr: true, hlPin: true, hlWord: true, hlActive: true };
 const HL_KEYS = [['hover', 'Sentence under the mouse'], ['hword', 'Word under the mouse'], ['pin', 'Sentence of the clicked word'], ['active', 'Sentence being translated'], ['word', 'Clicked word']];
@@ -194,3 +196,38 @@ async function lsLoad() {
 }
 lsBuild();
 lsLoad();
+
+// ---- Interface language: every text of this page is translated in place (the English original is kept to switch back) ----
+const i18nOrig = new WeakMap();
+function translatePage() {
+  document.documentElement.lang = uiLang;
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let n;
+  while ((n = walker.nextNode())) {
+    const p = n.parentElement;
+    if (!p || p.closest('script,style,[data-noi18n],.lsprev')) continue;
+    let orig = i18nOrig.get(n);
+    if (orig === undefined) { orig = n.nodeValue; i18nOrig.set(n, orig); }
+    const key = orig.trim();
+    if (key) n.nodeValue = orig.replace(key, SBI18N.t(key, uiLang));
+  }
+  for (const el of document.querySelectorAll('[title],optgroup[label]')) {
+    for (const a of ['title', 'label']) {
+      if (!el.hasAttribute(a)) continue;
+      if (!el.dataset['en' + a]) el.dataset['en' + a] = el.getAttribute(a);
+      el.setAttribute(a, SBI18N.t(el.dataset['en' + a], uiLang));
+    }
+  }
+  document.title = 'SyncBrain Words - ' + SBI18N.t('Settings', uiLang);
+}
+$('uiLang').addEventListener('change', async () => {
+  uiLang = $('uiLang').value;
+  translatePage();
+  await chrome.storage.local.set({ uiLang });
+  say('Saved.');
+});
+chrome.storage.local.get('uiLang').then((s) => {
+  uiLang = ['en', 'fa', 'de'].includes(s.uiLang) ? s.uiLang : 'en';
+  $('uiLang').value = uiLang;
+  setTimeout(translatePage, 0); // after the colour theme list and the style card have been built
+});

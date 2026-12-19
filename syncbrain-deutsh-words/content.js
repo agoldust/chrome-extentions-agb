@@ -39,7 +39,8 @@
   const state = { trLines: {}, range: null, fx: 0, fy: 0, first: null, last: null, all: null, audio: '', text: '', lang: '', resLang: '', x: 0, my: 0, rows: [], antRows: [] };
 
   try {
-    chrome.storage.local.get(['enabled', 'sentHover', 'showFa', 'showEn', 'autoTr', 'hlPin', 'lineTr', 'hlWord', 'hlActive', 'animMode', 'animMs', 'hlColors', 'hlColorsDark', 'hlTheme', 'hlOp', 'curOp', 'lineStyle']).then((r) => {
+    chrome.storage.local.get(['enabled', 'sentHover', 'showFa', 'showEn', 'autoTr', 'hlPin', 'lineTr', 'hlWord', 'hlActive', 'animMode', 'animMs', 'hlColors', 'hlColorsDark', 'hlTheme', 'hlOp', 'curOp', 'lineStyle', 'uiLang']).then((r) => {
+      if (['en', 'fa', 'de'].includes(r.uiLang)) uiLang = r.uiLang;
       setCursorOp(r.curOp);
       setLineStyle(r.lineStyle);
       hlOp = Number.isFinite(Number(r.hlOp)) && r.hlOp !== undefined ? Math.max(0.1, Math.min(2, Number(r.hlOp) / 100)) : 1;
@@ -72,6 +73,7 @@
       if (c.animMode || c.animMs) chrome.storage.local.get(['animMode', 'animMs']).then((r) => setAnim(r.animMode, r.animMs));
       if (c.curOp) setCursorOp(c.curOp.newValue);
       if (c.lineStyle) setLineStyle(c.lineStyle.newValue);
+      if (c.uiLang) { uiLang = ['en', 'fa', 'de'].includes(c.uiLang.newValue) ? c.uiLang.newValue : 'en'; if (host) { els.spk.title = t('Pronounce (human recording when available)'); els.gear.title = t('Settings'); } }
       if (c.hlOp) { hlOp = Math.max(0.1, Math.min(2, Number(c.hlOp.newValue) / 100 || 1)); rebuildHL(); paintHL(); }
       if (c.lineTr) { lineTr = c.lineTr.newValue !== false; lineHide(); linePin(); }
       if (c.hlPin) { hlPin = c.hlPin.newValue !== false; if (!hlPin) setHL('slb-pin', null); }
@@ -205,6 +207,9 @@
       el.showPopover();
     } catch {}
   }
+  // interface language of the card (Settings): English, Persian or German
+  let uiLang = 'en';
+  const t = (str) => (globalThis.SBI18N ? SBI18N.t(str, uiLang) : str);
   function safeUrl(p) {
     try { return chrome.runtime.getURL(p); } catch { return ''; }
   }
@@ -237,11 +242,11 @@
     }
     els.spk = h('button', 'icon', '🔊');
     // the speaker sits right after the title; settings and close stay on the right
-    els.spk.title = 'Pronounce (human recording when available)';
+    els.spk.title = t('Pronounce (human recording when available)');
     els.spk.addEventListener('click', () => speak(state.text, state.audio));
     els.gear = h('button', 'icon', '⚙');
     els.gear.style.marginLeft = 'auto';
-    els.gear.title = 'Settings';
+    els.gear.title = t('Settings');
     els.gear.addEventListener('click', () => {
       try { chrome.runtime.sendMessage({ type: 'openOptions' }); } catch {}
     });
@@ -531,7 +536,7 @@
         els.fa.className = 'fa';
         els.fa.textContent = '';
         els.ld.classList.remove('on');
-        els.syns.append(h('div', 'err', 'اکستنشن آپدیت شده؛ صفحه را رفرش کن.'));
+        els.syns.append(h('div', 'err', t('Extension was updated; refresh the page.')));
         panel.style.display = 'block';
         fit();
         panel.classList.remove('swapout');
@@ -578,9 +583,9 @@
     });
     const bar = h('div', 'dbar');
     const sp = h('button', 'rspk', '🔊');
-    sp.title = 'Pronounce';
+    sp.title = t('Pronounce');
     sp.addEventListener('click', () => speak(word, r.audio));
-    const open = h('button', 'link', 'Search as main word ↗');
+    const open = h('button', 'link', t('Search as main word ↗'));
     open.addEventListener('click', () => lookup(word, state.resLang));
     bar.append(sp, r.phon, open);
     detail.append(r.fa, r.alts, r.en, r.defs, bar);
@@ -590,7 +595,7 @@
     } catch {
       r.fa.className = 'dfa';
       r.fa.textContent = '';
-      r.en.textContent = 'Extension was updated; refresh the page.';
+      r.en.textContent = t('Extension was updated; refresh the page.');
       return;
     }
     detailPorts.add(p);
@@ -640,7 +645,7 @@
       listEl.append(h('div', 'muted', emptyMsg));
       return;
     }
-    headEl.append(h('span', null, labelEn), h('span', null, labelFa));
+    headEl.append(h('span', null, uiLang === 'en' ? labelEn : t(labelEn)), h('span', null, uiLang === 'fa' ? labelEn : labelFa));
     const german = state.resLang === 'de';
     for (const s of items) {
       const item = h('div', 'item');
@@ -654,7 +659,7 @@
       const fa = h('div', 'rfa sk', '\u00a0');
       const en = h('div', 'ren' + (!s.def && german ? ' sk' : ''), s.def || (german ? '\u00a0' : ''));
       const sp = h('button', 'rspk', '🔊');
-      sp.title = 'Pronounce';
+      sp.title = t('Pronounce');
       sp.addEventListener('click', () => speak(s.word, ''));
       row.append(sp, syn, fa, en);
       item.append(row, detail);
@@ -701,13 +706,13 @@
         }
         els.foot.textContent =
           m.phrase && (m.lang === 'en' || m.lang === 'de')
-            ? 'Phrase: translations only (synonyms work for a single word).'
+            ? t('Phrase: translations only (synonyms work for a single word).')
             : m.phrase
-              ? 'Only English and German words get synonyms.'
+              ? t('Only English and German words get synonyms.')
               : '';
         // sources are not printed in the card; hover the logo line at the bottom to see them
         els.brand.title =
-          'Sources: ' +
+          t('Sources:') + ' ' +
           (m.phrase ? 'Google Translate' : m.lang === 'de' ? 'OpenThesaurus, German Wiktionary, Google Translate' : 'Datamuse, Free Dictionary API, Google Translate');
         break;
       case 'en': {
@@ -736,10 +741,10 @@
         }
         break;
       case 'syns':
-        buildRows(els.syns, els.synh, 'Synonyms', 'مترادف‌ها', m.items, (state.rows = []), 'No synonyms found.');
+        buildRows(els.syns, els.synh, 'Synonyms', 'مترادف‌ها', m.items, (state.rows = []), t('No synonyms found.'));
         break;
       case 'ants':
-        buildRows(els.ants, els.anth, 'Antonyms', 'متضادها', m.items, (state.antRows = []), m.note || 'No antonyms found.');
+        buildRows(els.ants, els.anth, 'Antonyms', 'متضادها', m.items, (state.antRows = []), m.note || t('No antonyms found.'));
         break;
       case 'synfa': fillCol(state.rows, 'fa', m.fa); break;
       case 'synen': fillCol(state.rows, 'en', m.en); break;
@@ -751,7 +756,7 @@
         for (const c of els.chips.children) c.classList.toggle('on', c.dataset.l === m.lang);
         els.fa.className = 'fa';
         els.fa.textContent = '';
-        els.syns.append(h('div', 'muted', (m.lang === 'de' ? 'German' : 'English') + ' lookups are turned off in Settings (right-click the icon, then Options).'));
+        els.syns.append(h('div', 'muted', t((m.lang === 'de' ? 'German' : 'English') + ' lookups are turned off in Settings (right-click the icon, then Options).')));
         break;
       case 'aipending':
         els.ai.textContent = '';
@@ -790,7 +795,7 @@
         releaseHold();
         els.fa.className = 'fa';
         els.fa.textContent = '';
-        els.syns.append(h('div', 'err', 'دریافت اطلاعات ممکن نشد. اینترنت را چک کن و دوباره امتحان کن.'));
+        els.syns.append(h('div', 'err', t('Could not get the data. Check your internet connection and try again.')));
         break;
     }
     fit();

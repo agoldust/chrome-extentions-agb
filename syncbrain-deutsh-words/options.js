@@ -231,3 +231,18 @@ chrome.storage.local.get('uiLang').then((s) => {
   $('uiLang').value = uiLang;
   setTimeout(translatePage, 0); // after the colour theme list and the style card have been built
 });
+
+// ---- saved lookups (local database of the service worker) ----
+async function cacheRefresh() {
+  try {
+    const r = await chrome.runtime.sendMessage({ type: 'cacheInfo' });
+    $('cacheInfo').textContent = (r ? r.n : 0) + ' ' + tr('saved answers');
+  } catch { $('cacheInfo').textContent = ''; }
+}
+$('cacheClear').addEventListener('click', async () => {
+  try { await chrome.runtime.sendMessage({ type: 'cacheClear' }); } catch {}
+  say('Saved.');
+  cacheRefresh();
+});
+cacheRefresh();
+$('uiLang').addEventListener('change', cacheRefresh);

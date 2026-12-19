@@ -92,6 +92,9 @@
     'German lookups are turned off in Settings (right-click the icon, then Options).': { fa: 'جستجوی آلمانی در تنظیمات خاموش است (روی آیکون راست‌کلیک کن، بعد Options).', de: 'Deutsche Abfragen sind in den Einstellungen ausgeschaltet (Rechtsklick auf das Symbol, dann Optionen).' },
     'OFF': { fa: 'خاموش', de: 'AUS' },
     'SyncBrain Words (click to turn on/off)': { fa: 'SyncBrain Words (برای روشن / خاموش کردن کلیک کن)', de: 'SyncBrain Words (Klick zum Ein-/Ausschalten)' },
+    'Delete saved lookups': { fa: 'حذف اطلاعات ذخیره‌شده', de: 'Gespeicherte Abfragen löschen' },
+    'saved answers': { fa: 'پاسخ ذخیره‌شده', de: 'gespeicherte Antworten' },
+    'Every answer from the dictionary and translation services is saved on this computer (in the browser\'s local database) for 30 days, so the same data is not downloaded twice. Nothing leaves your browser.': { fa: 'هر پاسخی که از سرویس‌های دیکشنری و ترجمه می‌آید ۳۰ روز روی همین کامپیوتر (در دیتابیس محلی مرورگر) ذخیره می‌شود، تا یک داده دو بار دانلود نشود. هیچ چیزی از مرورگرت بیرون نمی‌رود.', de: 'Jede Antwort der Wörterbuch- und Übersetzungsdienste wird 30 Tage auf diesem Computer (in der lokalen Datenbank des Browsers) gespeichert, damit dieselben Daten nicht zweimal geladen werden. Nichts verlässt deinen Browser.' },
     'Read aloud': { fa: 'خواندن با صدا', de: 'Vorlesen' },
     'Sources:': { fa: 'منابع:', de: 'Quellen:' },
   };

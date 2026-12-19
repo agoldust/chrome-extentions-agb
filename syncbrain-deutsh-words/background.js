@@ -7,10 +7,101 @@ const TIMEOUT_MS = 8000;
 const POS = { n: 'noun', v: 'verb', adj: 'adj.', adv: 'adv.', u: '' };
 const cache = new Map(); // key -> array of messages (replayed instantly on repeat lookups)
 
+// ---- Local database (IndexedDB): every answer of the dictionary / translation services is saved here, so the same
+// data is never downloaded twice, not even after the browser was restarted. Key = request address.
+const DB_TTL = 30 * 24 * 3600 * 1000; // answers are kept 30 days
+const DB_MISS_TTL = 3 * 24 * 3600 * 1000; // "not found" answers 3 days
+let dbPromise = null;
+function openDb() {
+  if (!dbPromise) {
+    dbPromise = new Promise((resolve, reject) => {
+      const r = indexedDB.open('sbw-cache', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('kv');
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+    });
+    dbPromise.catch(() => { dbPromise = null; });
+  }
+  return dbPromise;
+}
+async function dbGet(key) {
+  try {
+    const d = await openDb();
+    return await new Promise((resolve) => {
+      const q = d.transaction('kv').objectStore('kv').get(key);
+      q.onsuccess = () => resolve(q.result);
+      q.onerror = () => resolve(undefined);
+    });
+  } catch { return undefined; }
+}
+let dbPuts = 0;
+async function dbPut(key, value) {
+  try {
+    const d = await openDb();
+    await new Promise((resolve) => {
+      const tx = d.transaction('kv', 'readwrite');
+      tx.objectStore('kv').put(value, key);
+      tx.oncomplete = tx.onerror = tx.onabort = () => resolve();
+    });
+    if (++dbPuts % 200 === 0) dbPrune();
+  } catch {}
+}
+// keep the database small: drop expired answers, and the oldest ones when there are more than 20 000
+async function dbPrune() {
+  try {
+    const d = await openDb();
+    const tx = d.transaction('kv', 'readwrite');
+    const st = tx.objectStore('kv');
+    const all = [];
+    st.openCursor().onsuccess = (e) => {
+      const c = e.target.result;
+      if (!c) {
+        all.sort((a, b) => a.t - b.t);
+        const drop = all.filter((x) => Date.now() - x.t > DB_TTL).concat(all.length > 20000 ? all.slice(0, all.length - 20000) : []);
+        for (const x of drop) st.delete(x.k);
+        return;
+      }
+      all.push({ k: c.key, t: (c.value && c.value.t) || 0 });
+      c.continue();
+    };
+  } catch {}
+}
+async function dbInfo() {
+  try {
+    const d = await openDb();
+    return await new Promise((resolve) => {
+      const q = d.transaction('kv').objectStore('kv').count();
+      q.onsuccess = () => resolve(q.result);
+      q.onerror = () => resolve(0);
+    });
+  } catch { return 0; }
+}
+async function dbClear() {
+  try {
+    const d = await openDb();
+    await new Promise((resolve) => {
+      const tx = d.transaction('kv', 'readwrite');
+      tx.objectStore('kv').clear();
+      tx.oncomplete = tx.onerror = tx.onabort = () => resolve();
+    });
+  } catch {}
+  cache.clear();
+}
+
 async function getJson(url) {
+  const hit = await dbGet(url);
+  if (hit && Date.now() - hit.t < (hit.miss ? DB_MISS_TTL : DB_TTL)) {
+    if (hit.miss) throw new Error('HTTP ' + hit.miss);
+    return hit.v;
+  }
   const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-  if (!res.ok) throw new Error('HTTP ' + res.status);
-  return res.json();
+  if (!res.ok) {
+    if (res.status === 404) dbPut(url, { t: Date.now(), miss: 404 });
+    throw new Error('HTTP ' + res.status);
+  }
+  const v = await res.json();
+  dbPut(url, { t: Date.now(), v });
+  return v;
 }
 
 const gtxUrl = (q, sl, tl) =>
@@ -362,8 +453,27 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onConnect) {
     return true;
   });
 
-  // Settings changed -> drop cached results.
+  // Settings changed -> drop the cached lookup results (they depend on the settings); the saved downloads stay.
   chrome.storage.onChanged.addListener(() => cache.clear());
+
+  // Settings page: how many answers are saved locally / delete them all
+  chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+    if (msg?.type === 'cacheInfo') { dbInfo().then((n) => sendResponse({ n })); return true; }
+    if (msg?.type === 'cacheClear') { dbClear().then(() => sendResponse({ n: 0 })); return true; }
+  });
+
+  // Translation of ONE word into Persian / English (all alternatives): used to mark the same word in the translated sentence.
+  chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+    if (msg?.type !== 'wordTr' || typeof msg.text !== 'string') return;
+    const w = msg.text.slice(0, 60);
+    Promise.all([msg.fa ? gtx(w, 'auto', 'fa').catch(() => null) : null, msg.en ? gtx(w, 'auto', 'en').catch(() => null) : null])
+      .then(([f, e]) => sendResponse({
+        fa: f && f.src !== 'fa' ? [f.main, ...f.alts].filter(Boolean) : [],
+        en: e && e.src !== 'en' ? [e.main, ...e.alts].filter(Boolean) : [],
+      }))
+      .catch(() => sendResponse({ fa: [], en: [] }));
+    return true;
+  });
 
   // Toolbar icon = on/off switch.
   const setBadge = async (on) => {

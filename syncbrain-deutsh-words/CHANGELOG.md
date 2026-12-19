@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.83
+(1) Word pair: when the mouse is on a word of the original text, the matching word in the translated sentence (bottom line, Persian and English) is marked. The word's own translations are looked up and found in the sentence (plural and verb endings are tolerated). (2) Local database: every answer of the dictionary / translation services is saved in IndexedDB for 30 days (not-found answers 3 days; at most 20 000 entries), so the same data is never downloaded twice, also after a browser restart. Settings > About shows how many answers are saved and has a button to delete them.
+
 ## 1.3.82
 The card shows the word type (noun, verb, adjective, adverb, preposition ...) as small chips under the word, in the interface language. English: from the dictionary data; German: from the German Wiktionary (Wortart). A word with several types shows all of them.
 

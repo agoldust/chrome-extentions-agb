@@ -1019,6 +1019,7 @@
       .r[hidden] { display: none; }
       .r { position: relative; }
       .r.hasspk { padding-right: 38px; }
+      .fa mark, .en mark { background: var(--c, #facc15); color: #0f172a; border-radius: 4px; padding: 0 3px; font-weight: 700; }
       .spk { position: absolute; top: 4px; right: 6px; pointer-events: auto; cursor: pointer; border: none; background: rgba(255,255,255,.12); color: #fff; font-size: 15px; line-height: 1; padding: 5px 7px; border-radius: 7px; }
       .spk:hover { background: rgba(255,255,255,.28); }
       .fa { direction: rtl; text-align: right; font-family: var(--fa-font, Vazirmatn, Tahoma, "Segoe UI", sans-serif); color: var(--fa-color, #ffffff); font-size: var(--fa-size, 16.5px); font-weight: var(--fa-weight, 600); }
@@ -1174,6 +1175,62 @@
     lineEl.classList.toggle('on', any);
     if (lineCard) lineAvoid(lineCard.bottom, lineCard.left, lineCard.right, lineCard.top); // text appeared/changed: check again
   }
+  // The word under the mouse is marked in the translated sentence: its own translation(s) are looked up (one small request,
+  // saved locally) and found in the Persian / English row.
+  let markWord = '';
+  let markCands = { fa: [], en: [] };
+  let markT = 0;
+  const markMem = new Map();
+  function lineWordHover(word) {
+    clearTimeout(markT);
+    word = (word || '').trim();
+    if (word === markWord) return;
+    markWord = word;
+    markCands = { fa: [], en: [] };
+    lineMarks();
+    if (!word || !lineTr) return;
+    markT = setTimeout(() => {
+      const key = (showFa ? 'f' : '-') + (showEn ? 'e' : '-') + word.toLowerCase();
+      const done = (r) => { if (markWord !== word) return; markCands = r || { fa: [], en: [] }; lineMarks(); };
+      if (markMem.has(key)) { done(markMem.get(key)); return; }
+      try {
+        chrome.runtime.sendMessage({ type: 'wordTr', text: word, fa: showFa, en: showEn }).then((r) => {
+          if (markMem.size > 300) markMem.clear();
+          markMem.set(key, r);
+          done(r);
+        }, () => {});
+      } catch {}
+    }, 120);
+  }
+  const escRe = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  function findMark(raw, cands, persian) {
+    const list = [...new Set(cands.map((c) => c.replace(/[.,;:!?"“”()]/g, '').trim()).filter((c) => c.length >= 2))].sort((a, b) => b.length - a.length);
+    for (const c of list) {
+      const core = escRe(c).replace(/\s+/g, '\\s+');
+      const re = persian
+        ? new RegExp('(?<![\\p{L}\\u200c])(?:(?:نمی|می)\u200c?)?' + core + '\\p{L}{0,3}(?![\\p{L}])', 'iu')
+        : new RegExp('(?<![\\p{L}\\p{N}])' + core + '\\p{L}{0,3}(?![\\p{L}\\p{N}])', 'iu');
+      const m = re.exec(raw);
+      if (m) return { i: m.index, len: m[0].length };
+    }
+    return null;
+  }
+  function lineMarks() {
+    for (const slot of ['pin', 'hov']) {
+      const r = lineRows[slot];
+      if (!r) continue;
+      const here = markWord && r.text && r.text.toLowerCase().includes(markWord.toLowerCase());
+      for (const [el, cands, persian] of [[r.fa, markCands.fa, true], [r.en, markCands.en, false]]) {
+        const raw = el.textContent;
+        const hit = here && raw ? findMark(raw, cands, persian) : null;
+        if (!hit) { if (el.firstElementChild) el.textContent = raw; continue; }
+        const mk = document.createElement('mark');
+        mk.textContent = raw.slice(hit.i, hit.i + hit.len);
+        el.textContent = '';
+        el.append(raw.slice(0, hit.i), mk, raw.slice(hit.i + hit.len));
+      }
+    }
+  }
   let hovWant = '';
   function lineSet(slot, text) {
     if (!lineTr || (!showFa && !showEn)) text = '';
@@ -1206,6 +1263,7 @@
       s.en.textContent = r.en || '';
       s.row.hidden = false;
       lineRefresh();
+      lineMarks();
     };
     const key = (showFa ? 'f' : '-') + (showEn ? 'e' : '-') + text;
     if (lineMem.has(key)) { show(lineMem.get(key)); return; }
@@ -1452,6 +1510,7 @@
     lineHide();
     setHL('slb-hover', null);
     setHL('slb-hword', null);
+    lineWordHover('');
     setDotCursor(false);
     hideBracket('hov');
   }
@@ -1591,6 +1650,7 @@
     if (!hov || !lastMove) return;
     const w = wordAt(lastMove.x, lastMove.y);
     setHL('slb-hword', w ? w.range : null);
+    lineWordHover(w ? w.text : '');
     setDotCursor(true);
   }
   function updateHover() {

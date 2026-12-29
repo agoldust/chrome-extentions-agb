@@ -35,7 +35,7 @@
 </style>
 </head>
 <body>
-  <h1 class="h4 d-flex align-items-center gap-2 mb-1"><img src="icons/icon48.png" alt="">SyncBrain Words <span class="text-secondary fs-6 fw-normal">Settings</span>
+  <h1 class="h4 d-flex align-items-center gap-2 mb-1"><img src="icons/icon48.png" alt="">SyncBrain Words <span id="extVer" class="text-secondary fs-6 fw-normal" data-noi18n></span> <span class="text-secondary fs-6 fw-normal">Settings</span>
     <label id="uiLangWrap" class="d-flex align-items-center gap-2 fs-6 fw-normal"><span>Interface language</span><select id="uiLang" class="form-select form-select-sm w-auto"><option value="en" data-noi18n>English</option><option value="fa" data-noi18n>فارسی</option><option value="de" data-noi18n>Deutsch</option></select></label></h1>
   <nav class="nav-tabs-lite mb-3"><a href="#g-lang">Languages</a><a href="#g-show">What to show</a><a href="#g-hl">Highlights</a><a href="#g-col">Colours</a><a href="#g-line">Translation text</a><a href="#g-cur">Cursor</a><a href="#g-anim">Animation</a><a href="#g-about">About</a></nav>
 
@@ -60,6 +60,7 @@
 <div class="form-text">Double-click a word to see the meaning of its whole sentence. This works even when every highlight is off.</div>
   </div></section>
   <section class="card mb-3"><div class="card-header fw-semibold"><span id="g-col">Highlight colours</span></div><div class="card-body vstack gap-2">
+    <div class="d-flex align-items-center gap-2"><label class="form-label mb-0" for="cardTheme">Popup card theme</label><select id="cardTheme" class="form-select w-auto"><option value="system">Follows system (OS)</option><option value="auto">Follows the page (light or dark)</option><option value="light">Always light</option><option value="dark">Always dark</option></select></div>
     <div class="d-flex align-items-center gap-2"><label class="form-label mb-0" for="hlTheme">Theme</label><select id="hlTheme" class="form-select w-auto"></select></div>
     <div id="hlPickers"></div>
     <div class="d-flex align-items-center gap-2"><label class="form-label mb-0" for="hlA">Highlight opacity</label><input type="range" class="form-range w-50" id="hlA" min="10" max="200" step="5" value="100"><span id="hlAval">100%</span></div>
@@ -104,7 +105,7 @@
     <div class="d-flex align-items-center gap-2"><button id="cacheClear" class="btn btn-sm btn-outline-secondary">Delete saved lookups</button><span id="cacheInfo" class="form-text m-0"></span></div>
     <div class="form-text">Every answer from the dictionary and translation services is saved on this computer (in the browser's local database) for 30 days, so the same data is not downloaded twice. Nothing leaves your browser.</div>
     <div class="form-text">English antonyms come from Datamuse, German antonyms from German Wiktionary. Neither needs a key.</div>
-    <div class="form-text">SyncBrain Words uses: Datamuse (English synonyms and antonyms), Free Dictionary API (English definitions and recordings), OpenThesaurus (German synonyms), German Wiktionary (German antonyms), Google Translate (Persian / English / German translations and voice). Hover the name at the top of the card to see which sources were used for the current word.</div>
+    <div class="form-text">SyncBrain Words uses: Datamuse (English synonyms and antonyms), Free Dictionary API (English definitions and recordings), OpenThesaurus (German synonyms), German Wiktionary (German antonyms), Google Translate (Persian / English / German translations and voice). Hover the name at the bottom of the card to see which sources were used for the current word.</div>
   </div></section>
   </div>
   <div id="msg"></div>

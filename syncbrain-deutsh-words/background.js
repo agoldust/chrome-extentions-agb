@@ -92,6 +92,7 @@ async function dbClear() {
 // (newest 1500 answers) and on every download / database read.
 const mem = new Map();
 const lineCache = new Map(); // sentence translations (filled from the database too)
+const pending = new Map(); // in-flight request deduplication
 const memPut = (k, v) => { if (mem.size > 4000) mem.delete(mem.keys().next().value); mem.set(k, v); };
 async function dbWarm() {
   try {
@@ -113,6 +114,13 @@ async function dbWarm() {
       if (String(k).startsWith('line:')) lineCache.set(String(k).slice(5), v.v);
       else memPut(k, v);
     }
+    if (typeof chrome !== 'undefined' && chrome.storage) {
+      const { lastPrune = 0 } = await chrome.storage.local.get('lastPrune');
+      if (Date.now() - lastPrune > 24 * 3600 * 1000) {
+        await chrome.storage.local.set({ lastPrune: Date.now() });
+        dbPrune();
+      }
+    }
   } catch {}
 }
 
@@ -125,30 +133,136 @@ async function getJson(url) {
     memPut(url, hit);
     return hit.v;
   }
-  const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-  if (!res.ok) {
-    if (res.status === 404) dbPut(url, { t: Date.now(), miss: 404 });
-    throw new Error('HTTP ' + res.status);
-  }
-  const v = await res.json();
-  const rec = { t: Date.now(), v };
-  memPut(url, rec);
-  dbPut(url, rec);
-  return v;
+  if (pending.has(url)) return pending.get(url);
+  const p = (async () => {
+    const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (!res.ok) {
+      if (res.status === 404) dbPut(url, { t: Date.now(), miss: 404 });
+      throw new Error('HTTP ' + res.status);
+    }
+    const v = await res.json();
+    const rec = { t: Date.now(), v };
+    memPut(url, rec);
+    dbPut(url, rec);
+    return v;
+  })().finally(() => pending.delete(url));
+  pending.set(url, p);
+  return p;
 }
 
 const gtxUrl = (q, sl, tl) =>
-  `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=${tl}&dt=t&dt=bd&q=${encodeURIComponent(q)}`;
+  `https://translate.googleapis.com/translate_a/single?client=gtx&hl=en&sl=${sl}&tl=${tl}&dt=t&dt=bd&dt=at&q=${encodeURIComponent(q)}`;
 
-// One text -> main translation, alternatives, detected source language.
+const normTr = (s) => String(s || '').replace(/[\u200c\s.,،!?؟]+/g, '').toLowerCase();
+
+function isNearDup(a, b) {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1 || Math.min(a.length, b.length) < 4) return false;
+  // Only treat as an inflectional near-duplicate when the stem matches and only the suffix (last 2 chars) differs.
+  const stem = Math.min(a.length, b.length) - 2;
+  if (stem < 3 || a.slice(0, stem) !== b.slice(0, stem)) return false;
+  const tailA = a.slice(stem), tailB = b.slice(stem);
+  let diff = 0, i = 0, j = 0;
+  while (i < tailA.length && j < tailB.length) {
+    if (tailA[i] === tailB[j]) { i++; j++; continue; }
+    if (++diff > 1) return false;
+    if (tailA.length > tailB.length) i++;
+    else if (tailB.length > tailA.length) j++;
+    else { i++; j++; }
+  }
+  return diff + (tailA.length - i) + (tailB.length - j) <= 1;
+}
+
+function mergeAlts(main, baseAlts, extraAlts, checkNear = false) {
+  const out = [];
+  const norms = [];
+  const mainNorm = normTr(main);
+  const add = (raw, near) => {
+    const v = String(raw || '').trim();
+    const nv = normTr(v);
+    if (!v || !nv || nv === mainNorm) return;
+    if (norms.some((n) => (near ? isNearDup(nv, n) : n === nv))) return;
+    if (near && isNearDup(nv, mainNorm)) return;
+    norms.push(nv);
+    out.push(v);
+  };
+  for (const t of baseAlts) add(t, false);
+  for (const t of extraAlts) add(t, checkNear);
+  return out;
+}
+
+// One text -> main translation, alternatives, POS-tagged dictionary alternatives, detected source language.
 async function gtx(q, sl, tl) {
   const json = await getJson(gtxUrl(q, sl, tl));
   const main = (json[0] || []).map((s) => s[0] || '').join('').trim();
-  const alts = [];
+  const bd = [];
+  const posAlts = [];
   for (const e of json[1] || []) {
-    for (const t of e[1] || []) if (t && t !== main && !alts.includes(t)) alts.push(t);
+    const pos = String((e && e[0]) || '').toLowerCase();
+    for (const t of e[1] || []) {
+      const v = String(t || '').trim();
+      if (!v) continue;
+      bd.push(v);
+      posAlts.push({ word: v, pos });
+    }
   }
-  return { main, alts: alts.slice(0, 3), src: json[2] };
+  let alts = mergeAlts(main, bd, [], false);
+  // Only fall back to dt=at when the dictionary (dt=bd) returned nothing,
+  // because dt=at often includes near-duplicate verb/conjugation variants.
+  if (!alts.length) {
+    const at = [];
+    for (const e of json[5] || []) {
+      for (const t of e[2] || []) if (t && t[0]) at.push(t[0]);
+    }
+    alts = mergeAlts(main, [], at, true);
+  }
+  return { main, alts, posAlts, src: json[2] };
+}
+
+// Expand Persian translations for a German word via its English dictionary senses,
+// since Google Translate's direct de->fa dictionary (dt=bd) is sparse for many German words.
+async function expandDeFa(fa, en) {
+  const senses = [];
+  const seenEn = new Set();
+  for (const item of [...(en.posAlts || []), { word: en.main, pos: '' }, ...(en.alts || []).map((w) => ({ word: w, pos: '' }))]) {
+    const w = String(item.word || '').trim();
+    if (!w) continue;
+    const k = w.toLowerCase();
+    if (seenEn.has(k)) continue;
+    seenEn.add(k);
+    const q = item.pos === 'verb' && !/^to\s+/i.test(w) ? 'to ' + w : w;
+    senses.push(q);
+    if (senses.length >= 14) break;
+  }
+  if (!senses.length) return fa.alts || [];
+  const extra = [];
+  try {
+    const batch = await gtxBatch(senses, 'en', 'fa');
+    extra.push(...batch);
+  } catch {}
+  let merged = mergeAlts(fa.main, fa.alts || [], extra, true);
+  if (merged.length < 4 && senses[0]) {
+    try {
+      const top = await gtx(senses[0], 'en', 'fa');
+      merged = mergeAlts(fa.main, merged, [top.main, ...(top.alts || [])], true);
+    } catch {}
+  }
+  return merged;
+}
+
+// Google Translate often renders bare German verbs as 2nd-person plural imperatives ("حمل کنید", "مطلع شوید").
+// When the matching infinitive ("حمل کردن", "مطلع شدن") is present in alts, promote it to main.
+const IMP_TO_INF = [['کنید', 'کردن'], ['شوید', 'شدن'], ['دهید', 'دادن'], ['گیرید', 'گرفتن'], ['دارید', 'داشتن'], ['آورید', 'آوردن'], ['مانید', 'ماندن']];
+function preferInfinitive(fa) {
+  const main = String(fa?.main || '').trim();
+  const alts = [...(fa?.alts || [])];
+  const pair = IMP_TO_INF.find(([imp]) => main.endsWith(imp));
+  if (!pair) return { main, alts };
+  const infNorm = normTr(main.slice(0, -pair[0].length) + pair[1]);
+  const idx = alts.findIndex((a) => normTr(a) === infNorm);
+  if (idx < 0) return { main, alts };
+  const [promoted] = alts.splice(idx, 1);
+  return { main: promoted, alts };
 }
 
 // Many words in a single request (one per line) - much faster than N requests.
@@ -318,7 +432,11 @@ async function deAntonyms(word) {
 async function postList(post, key, items, sl, s = {}) {
   post({ k: key + 's', items });
   if (!items.length) return;
-  const words = items.map((i) => i.word);
+  const words = items.map((i) => {
+    if (sl !== 'de') return i.word;
+    const clean = i.word.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
+    return clean || i.word;
+  });
   if (sl === 'de') {
     await Promise.all([
       s.showFa === false ? null : gtxBatch(words, 'de', 'fa').then((fa) => post({ k: key + 'fa', fa })),
@@ -361,26 +479,42 @@ async function run(raw, forcedLang, post, light = false) {
     return;
   }
 
+  let partialError = false;
   const tasks = [];
   if (lang === 'de') {
-    post({ k: 'head', word: text, lang, fa: first });
-    tasks.push(gtx(text, 'de', 'en').then((en) => post({ k: 'en', en })));
+    const headFa = preferInfinitive(first);
+    post({ k: 'head', word: text, lang, fa: headFa });
+    tasks.push(
+      gtx(text, 'de', 'en')
+        .then(async (en) => {
+          post({ k: 'en', en });
+          if (s.showFa !== false) {
+            const alts = await expandDeFa(first, en);
+            const nextFa = preferInfinitive({ main: first.main, alts });
+            if (nextFa.main !== headFa.main || nextFa.alts.length > headFa.alts.length) {
+              post({ k: 'fa', fa: nextFa });
+            }
+          }
+        })
+        .catch(() => { partialError = true; })
+    );
     tasks.push(dePos(text).then((items) => post({ k: 'pos', items })).catch(() => {}));
     if (s.showSyn) {
-      tasks.push(deSynonyms(text).then((items) => postList(post, 'syn', items, 'de', s)).catch(() => post({ k: 'syns', items: [] })));
+      tasks.push(deSynonyms(text).then((items) => postList(post, 'syn', items, 'de', s)).catch(() => { partialError = true; post({ k: 'syns', items: [] }); }));
     }
     if (s.showAnt) {
-      tasks.push(deAntonyms(text).then((items) => postList(post, 'ant', items, 'de', s)).catch(() => post({ k: 'ants', items: [] })));
+      tasks.push(deAntonyms(text).then((items) => postList(post, 'ant', items, 'de', s)).catch(() => { partialError = true; post({ k: 'ants', items: [] }); }));
     }
   } else {
     const word = text.toLowerCase();
     post({ k: 'head', word, lang, fa: first });
     tasks.push(dictionary(word).then((d) => post({ k: 'defs', phonetic: d.phonetic, meanings: d.meanings, audio: d.audio })));
     if (s.showSyn) tasks.push(enSynonyms(word).then((items) => postList(post, 'syn', items, 'en', s)));
-    if (s.showAnt) tasks.push(enAntonyms(word).then((items) => postList(post, 'ant', items, 'en', s)).catch(() => post({ k: 'ants', items: [] })));
+    if (s.showAnt) tasks.push(enAntonyms(word).then((items) => postList(post, 'ant', items, 'en', s)).catch(() => { partialError = true; post({ k: 'ants', items: [] }); }));
   }
   await Promise.allSettled(tasks);
   post({ k: 'done' });
+  return { partialError };
 }
 
 if (typeof chrome !== 'undefined' && chrome.runtime?.onConnect) {
@@ -399,8 +533,8 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onConnect) {
       const log = [];
       const post = (m) => { log.push(m); send(m); };
       try {
-        await run(msg.text, msg.lang, post, !!msg.light);
-        if (!log.some((m) => m.k === 'aierr')) cache.set(key, log);
+        const res = await run(msg.text, msg.lang, post, !!msg.light);
+        if (!res?.partialError && !log.some((m) => m.k === 'aierr')) cache.set(key, log);
         if (cache.size > 300) cache.delete(cache.keys().next().value);
       } catch (e) {
         send({ k: 'err', message: String((e && e.message) || e) });
@@ -509,12 +643,22 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onConnect) {
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (msg?.type !== 'wordTr' || typeof msg.text !== 'string') return;
     const w = msg.text.slice(0, 60);
-    Promise.all([msg.fa ? gtx(w, 'auto', 'fa').catch(() => null) : null, msg.en ? gtx(w, 'auto', 'en').catch(() => null) : null])
-      .then(([f, e]) => sendResponse({
-        fa: f && f.src !== 'fa' ? [f.main, ...f.alts].filter(Boolean) : [],
+    const deHint = /[äöüßÄÖÜ]/.test(w);
+    (async () => {
+      const [f, e] = await Promise.all([
+        msg.fa ? gtx(w, deHint ? 'de' : 'auto', 'fa').catch(() => null) : null,
+        msg.en ? gtx(w, deHint ? 'de' : 'auto', 'en').catch(() => null) : null,
+      ]);
+      let faList = f && f.src !== 'fa' ? [f.main, ...f.alts].filter(Boolean) : [];
+      if (msg.fa && f && (deHint || f.src === 'de')) {
+        const enForDe = e || (await gtx(w, 'de', 'en').catch(() => null));
+        if (enForDe) faList = [f.main, ...(await expandDeFa(f, enForDe))].filter(Boolean);
+      }
+      return {
+        fa: faList,
         en: e && e.src !== 'en' ? [e.main, ...e.alts].filter(Boolean) : [],
-      }))
-      .catch(() => sendResponse({ fa: [], en: [] }));
+      };
+    })().then(sendResponse, () => sendResponse({ fa: [], en: [] }));
     return true;
   });
 

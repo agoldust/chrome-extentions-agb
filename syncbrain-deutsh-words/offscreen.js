@@ -19,10 +19,10 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     sendResponse({ ok: true, stopped: true });
     return;
   }
-  const job = msg.parts ? playParts(msg.parts, msg.text, msg.lang) : play(msg.urls || [], msg.text, msg.lang);
+  const mine = ++runId;
+  const job = msg.parts ? playParts(msg.parts, msg.text, msg.lang, mine) : play(msg.urls || [], msg.text, msg.lang);
   playingText = msg.text;
   playing = true;
-  const mine = ++runId;
   job.finally(() => { if (runId === mine) playing = false; })
     .then(() => sendResponse({ ok: true }))
     .catch((e) => sendResponse({ ok: false, error: String(e) }));
@@ -68,17 +68,19 @@ function speakBrowser(text, lang) {
   });
 }
 
-// Long text: play the pieces in order; if Google's voice fails, the browser voice reads the rest.
-async function playParts(urls, text, lang) {
+// Long text: play the pieces in order; if Google's voice fails, the browser voice reads the remaining pieces.
+async function playParts(urls, text, lang, mine) {
   if (current) current.pause();
   try { speechSynthesis.cancel(); } catch {}
-  const mine = runId + 1; // the run id this job gets right after it starts
   for (let i = 0; i < urls.length; i++) {
     if (runId !== mine) return; // stopped or replaced
     try {
       await playUrl(urls[i]);
     } catch {
-      await speakBrowser(text, lang);
+      const rest = urls.slice(i).map((u) => {
+        try { return new URL(u).searchParams.get('q') || ''; } catch { return ''; }
+      }).filter(Boolean).join(' ') || text;
+      await speakBrowser(rest, lang);
       return;
     }
   }

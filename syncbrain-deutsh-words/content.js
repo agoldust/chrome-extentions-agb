@@ -19,16 +19,32 @@
   let hlWord = true;
   let hlActive = true;
   let showEn = true;
+  let cardTheme = 'system';
+  const sysDarkMq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
   let host = null;
   let root = null;
   let panel = null;
   let port = null;
   const els = {};
   const detailPorts = new Set();
+  function isCardDark() {
+    if (cardTheme === 'dark') return true;
+    if (cardTheme === 'light') return false;
+    if (cardTheme === 'auto') return pageDark;
+    return !!(sysDarkMq && sysDarkMq.matches);
+  }
+  function applyCardTheme() {
+    if (panel) panel.classList.toggle('dark', isCardDark());
+  }
+  if (sysDarkMq && sysDarkMq.addEventListener) {
+    sysDarkMq.addEventListener('change', () => { if (cardTheme === 'system') applyCardTheme(); });
+  }
   function applyShow() {
     if (!panel) return;
     panel.classList.toggle('nofa', !showFa);
     panel.classList.toggle('noen', !showEn);
+    if (els.tgFa) els.tgFa.classList.toggle('on', showFa);
+    if (els.tgEn) els.tgEn.classList.toggle('on', showEn);
   }
   // transition speed: fast / normal / custom (milliseconds), from Settings
   function setAnim(mode, ms) {
@@ -39,8 +55,9 @@
   const state = { trLines: {}, range: null, fx: 0, fy: 0, first: null, last: null, all: null, audio: '', text: '', lang: '', resLang: '', x: 0, my: 0, rows: [], antRows: [] };
 
   try {
-    chrome.storage.local.get(['enabled', 'sentHover', 'showFa', 'showEn', 'autoTr', 'hlPin', 'lineTr', 'hlWord', 'hlActive', 'animMode', 'animMs', 'hlColors', 'hlColorsDark', 'hlTheme', 'hlOp', 'curOp', 'lineStyle', 'uiLang']).then((r) => {
+    chrome.storage.local.get(['enabled', 'sentHover', 'showFa', 'showEn', 'autoTr', 'hlPin', 'lineTr', 'hlWord', 'hlActive', 'animMode', 'animMs', 'hlColors', 'hlColorsDark', 'hlTheme', 'cardTheme', 'hlOp', 'curOp', 'lineStyle', 'uiLang']).then((r) => {
       if (['en', 'fa', 'de'].includes(r.uiLang)) uiLang = r.uiLang;
+      if (['system', 'auto', 'light', 'dark'].includes(r.cardTheme)) cardTheme = r.cardTheme;
       setCursorOp(r.curOp);
       setLineStyle(r.lineStyle);
       hlOp = Number.isFinite(Number(r.hlOp)) && r.hlOp !== undefined ? Math.max(0.1, Math.min(2, Number(r.hlOp) / 100)) : 1;
@@ -56,6 +73,7 @@
       setAnim(r.animMode, r.animMs);
       setColors(r.hlColors, r.hlColorsDark, r.hlTheme === undefined && !r.hlColors);
       applyShow();
+      applyCardTheme();
     });
     chrome.storage.onChanged.addListener((c) => {
       if (c.enabled) {
@@ -69,8 +87,19 @@
         paintSelection();
       }
       if (c.autoTr) autoTr = c.autoTr.newValue !== false;
-      if (c.showFa) { showFa = c.showFa.newValue !== false; applyShow(); }
+      if (c.showFa) {
+        const wasOff = !showFa;
+        showFa = c.showFa.newValue !== false;
+        applyShow();
+        if (wasOff && showFa && panel && panel.style.display === 'block' && state.resLang === 'de' && !panel.classList.contains('sentence') && state.text) {
+          lookup(state.text, state.lang);
+        }
+      }
       if (c.showEn) { showEn = c.showEn.newValue !== false; applyShow(); }
+      if (c.cardTheme) {
+        cardTheme = ['system', 'auto', 'light', 'dark'].includes(c.cardTheme.newValue) ? c.cardTheme.newValue : 'system';
+        applyCardTheme();
+      }
       // each kind of highlight can be switched off in Settings; switching it off removes it at once
       if (c.hlColors || c.hlColorsDark || c.hlTheme) chrome.storage.local.get(['hlColors', 'hlColorsDark', 'hlTheme']).then((r) => setColors(r.hlColors, r.hlColorsDark, r.hlTheme === undefined && !r.hlColors));
       if (c.animMode || c.animMs) chrome.storage.local.get(['animMode', 'animMs']).then((r) => setAnim(r.animMode, r.animMs));
@@ -94,7 +123,7 @@
     * { box-sizing: border-box; }
     .panel {
       position: fixed; display: none; width: 470px; max-width: calc(100vw - 16px);
-      max-height: 85vh; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; padding: 12px 14px 10px;
+      max-height: 85vh; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; padding: 0 14px;
       background: #fff; color: #111827; border: 1px solid #e5e7eb; border-radius: 12px;
       box-shadow: 0 12px 34px rgba(15,23,42,.28);
       font: 13px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -105,18 +134,22 @@
     .panel.swapout > * { opacity: 0; }
     .panel.out { opacity: 0; pointer-events: none; }
     @keyframes pop { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
-    .head { display: flex; align-items: center; gap: 8px; background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 9px;
-      padding: 4px 6px 4px 8px; margin: -4px -4px 8px; }
-    .wordrow { display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center; }
-    .wordrow .word { flex: 0 1 auto; text-align: center; }
-    .posrow { display: flex; justify-content: center; flex-wrap: wrap; gap: 5px; margin-top: 3px; }
+    .head { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: 1fr minmax(0, auto) 1fr; align-items: center; gap: 8px;
+      background: #f3f4f6; border-bottom: 1px solid #e5e7eb; border-radius: 11px 11px 0 0;
+      padding: 6px 8px 6px 10px; margin: 0 -14px 8px; }
+    .hside { display: flex; align-items: center; gap: 6px; justify-self: start; }
+    .head > .icon { justify-self: end; }
+    .wordrow { min-width: 0; max-width: 100%; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; text-align: center; }
+    .wordrow .word { flex: 0 1 auto; text-align: center; line-height: 1.25; }
+    .posrow { display: inline-flex; justify-content: center; flex-wrap: wrap; gap: 4px; margin-top: 0; }
     .posrow:empty { display: none; }
     .posrow span { font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; color: #4338ca; background: #eef2ff; border: 1px solid #c7d2fe; }
     .mrow { display: flex; align-items: flex-start; gap: 14px; margin-top: 6px; }
     .mrow > * { flex: 1 1 0; min-width: 0; margin-top: 0; min-height: 0; }
-    .mrow .enline { text-align: left; direction: ltr; }
+    .mrow .enline { text-align: left; direction: ltr; margin-top: 0; }
     .mrow .fa { text-align: right; direction: rtl; }
     .panel.sentence .head { background: color-mix(in srgb, var(--sc, #facc15) 22%, #fff); border-color: color-mix(in srgb, var(--sc, #facc15) 55%, transparent); }
+    .panel.sentence .undermenu { background: color-mix(in srgb, var(--sc, #facc15) 14%, #f3f4f6); border-top-color: color-mix(in srgb, var(--sc, #facc15) 45%, transparent); }
     .panel.sentence .mrow, .panel.sentence .faalts, .panel.sentence .trs { background: color-mix(in srgb, var(--sc, #facc15) 16%, transparent);
       border-left: 3px solid var(--sc, #facc15); border-radius: 6px; padding: 6px 9px; margin-top: 6px; }
     .panel.sentence .faalts:empty { display: none; }
@@ -125,25 +158,43 @@
     .word.long { font-size: 14px; font-weight: 600; line-height: 1.35; }
     .word { min-width: 0; flex: 0 1 auto; overflow-wrap: anywhere; font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
     .phon { color: #6b7280; }
-    .chips { margin-left: auto; display: flex; gap: 2px; background: #f3f4f6; border-radius: 7px; padding: 2px; }
-    .chip { border: none; background: none; padding: 2px 8px; border-radius: 5px; font: 600 11px/1.5 inherit;
-      color: #6b7280; cursor: pointer; }
-    .chip.on { background: #4f46e5; color: #fff; }
     .icon { border: none; background: none; cursor: pointer; font-size: 15px; line-height: 1; color: #6b7280;
       padding: 4px; border-radius: 6px; }
     .icon:hover { background: #f3f4f6; }
+    .icon.playing, .rspk.playing { color: #4f46e5; background: #eef2ff; }
     .fa { direction: rtl; text-align: right; margin-top: 6px; font-size: 18px; font-weight: 700; color: #4f46e5;
       font-family: Vazirmatn, "Segoe UI", Tahoma, sans-serif; min-height: 26px; }
-    .faalts { direction: rtl; text-align: right; color: #4b5563; font-family: Vazirmatn, "Segoe UI", Tahoma, sans-serif; }
+    .faalts, .dalts { display: flex; flex-wrap: wrap; gap: 5px; direction: rtl; justify-content: flex-start;
+      margin-top: 6px; font-family: Vazirmatn, "Segoe UI", Tahoma, sans-serif; }
+    .faalts:empty, .dalts:empty { display: none; }
+    .mbean { appearance: none; display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; font-size: 12px;
+      font-weight: 600; line-height: 1.5; color: #334155; background: #f1f5f9; border: 1px solid #cbd5e1;
+      cursor: pointer; transition: border-color .15s ease, background-color .15s ease, color .15s ease;
+      font-family: Vazirmatn, "Segoe UI", Tahoma, sans-serif; }
+    .mbean:hover { border-color: #6366f1; }
+    .mbean:focus-visible { outline: 2px solid #6366f1; outline-offset: 1px; }
+    .mbean.main { font-size: 16px; font-weight: 700; padding: 3px 13px; color: #4338ca; background: #eef2ff; border-color: #c7d2fe; }
+    .mbean.copied { color: #166534; background: #dcfce7; border-color: #4ade80; }
+    .mbean.copied::before { content: '✓ '; font-weight: 700; }
     .enline { margin-top: 4px; color: #374151; }
+    .enline:empty { display: none; }
+    .nofa.noen .mrow, .nofa .mrow:has(> .enline:empty) { display: none; }
     .enline b { color: #0e7490; font-size: 11px; margin-right: 6px; }
     .defs .d { margin-top: 4px; color: #374151; }
     .defs .p { font-style: italic; color: #6b7280; margin-right: 6px; }
     .sec { margin-top: 10px; padding: 2px 10px 6px; background: #fafafa; border: 1px solid #e5e7eb; border-radius: 10px; }
     .sec:has(> .synh:empty):has(> .syns:empty) { display: none; }
     .sec > .synh { margin-top: 6px; }
-    .synh { display: flex; justify-content: space-between; margin: 12px 0 2px; font-size: 11px; font-weight: 700;
+    .synh { display: flex; justify-content: space-between; align-items: center; margin: 12px 0 2px; font-size: 11px; font-weight: 700;
       text-transform: uppercase; letter-spacing: .05em; color: #6b7280; }
+    .syn-more { border: 1px solid #d1d5db; background: #fff; color: #4f46e5; border-radius: 999px;
+      padding: 1px 8px; font: 600 10.5px/1.4 inherit; text-transform: none; letter-spacing: 0; cursor: pointer; }
+    .syn-more:hover { border-color: #6366f1; background: #eef2ff; }
+    .syns { max-height: 220px; overflow-y: auto; scrollbar-width: thin; }
+    .syns.collapsed { max-height: none; overflow-y: visible; }
+    .syns.collapsed > .item:nth-child(n+4) { display: none; }
+    .syns::-webkit-scrollbar { width: 5px; }
+    .syns::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
     .row { display: grid; grid-template-columns: 24px 110px 110px 1fr; gap: 8px; padding: 5px 0;
       border-top: 1px solid #f1f5f9; align-items: start; }
     .rspk { border: none; background: none; cursor: pointer; font-size: 13px; line-height: 1; padding: 2px;
@@ -178,13 +229,20 @@
       overflow: visible; display: none; }
     .logo { width: 20px; height: 20px; border-radius: 5px; flex: none; }
     .brandtxt { font-size: 10.5px; color: #9ca3af; white-space: nowrap; flex: none; }
-    .brand { display: flex; align-items: center; justify-content: flex-end; gap: 5px; margin-top: 6px;
-      font-size: 10.5px; color: #9ca3af; }
-    .brand img { width: 12px; height: 12px; border-radius: 3px; }
+    .undermenu { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; gap: 6px;
+      margin: 10px -14px 0; padding: 6px 12px; background: #f3f4f6; border-top: 1px solid #e5e7eb;
+      border-radius: 0 0 11px 11px; font-size: 11px; color: #6b7280; }
+    .um-btn { border: 1px solid #d1d5db; background: #fff; color: #6b7280; border-radius: 5px;
+      padding: 1px 7px; font: 600 10.5px/1.5 inherit; cursor: pointer; }
+    .um-btn:hover { border-color: #6366f1; color: #4338ca; }
+    .um-btn.on { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+    .um-link { border: none; background: none; color: #6b7280; font: 600 10.5px/1.5 inherit;
+      cursor: pointer; padding: 1px 4px; border-radius: 4px; }
+    .um-link:hover { color: #111827; background: #e5e7eb; }
+    .undermenu .brandtxt { margin-left: auto; }
     .detail { margin: 2px 0 8px 24px; padding: 8px 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; }
     .dfa { direction: rtl; text-align: right; font-weight: 700; color: #4f46e5; min-height: 20px;
       font-family: Vazirmatn, "Segoe UI", Tahoma, sans-serif; }
-    .dalts { direction: rtl; text-align: right; color: #4b5563; font-family: Vazirmatn, "Segoe UI", Tahoma, sans-serif; }
     .den { margin-top: 3px; color: #374151; }
     .den b { color: #0e7490; font-size: 11px; margin-right: 6px; }
     .dd { margin-top: 3px; color: #374151; font-size: 12px; }
@@ -193,7 +251,8 @@
     .dbar .link { all: unset; cursor: pointer; margin-left: auto; font-size: 11px; color: #4f46e5; }
     .dbar .link:hover { text-decoration: underline; }
     .foot { margin-top: 8px; font-size: 10.5px; color: #9ca3af; }
-    .ld { flex: none; width: 13px; height: 13px; margin-left: 6px; border-radius: 50%; border: 2px solid rgba(99,102,241,.25); border-top-color: #6366f1;
+    .foot:empty { display: none; }
+    .ld { flex: none; width: 13px; height: 13px; margin-left: 2px; border-radius: 50%; border: 2px solid rgba(99,102,241,.25); border-top-color: #6366f1;
       opacity: 0; transition: opacity 50ms linear; animation: ldspin .7s linear infinite; }
     .ld.on { opacity: 1; }
     @keyframes ldspin { to { transform: rotate(360deg); } }
@@ -202,17 +261,30 @@
       background: linear-gradient(90deg, #eef2f7 25%, #e2e8f0 37%, #eef2f7 63%); background-size: 400% 100%;
       animation: sh 1.2s ease infinite; }
     @keyframes sh { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
-    @media (prefers-color-scheme: dark) {
-      .panel { background: #1e293b; color: #f1f5f9; border-color: #334155; }
-      .head { background: #0f172a; border-color: #334155; }
-      .posrow span { color: #c7d2fe; background: #1e1b4b; border-color: #3730a3; }
-      .sec { background: #172033; border-color: #334155; }
-      .panel.sentence .head { background: color-mix(in srgb, var(--sc, #facc15) 28%, #0f172a); }
-      .chips { background: #0f172a; } .icon:hover { background: #0f172a; }
-      .fa, .rfa, .ex .f, .dfa { color: #a5b4fc; } .detail { background: #0f172a; border-color: #334155; } .den, .dd, .dalts { color: #cbd5e1; } .ex .s { color: #f1f5f9; } .ex { border-top-color: #334155; } .faalts, .enline, .ren, .defs .d { color: #cbd5e1; }
-      .enline b { color: #67e8f9; } .row { border-top-color: #334155; } .syn { color: #f1f5f9; }
-      .sk { background: linear-gradient(90deg, #334155 25%, #475569 37%, #334155 63%); background-size: 400% 100%; }
-    }
+    .panel.dark { background: #1e293b; color: #f1f5f9; border-color: #334155; }
+    .panel.dark .head { background: #0f172a; border-bottom-color: #334155; }
+    .panel.dark .posrow span { color: #c7d2fe; background: #1e1b4b; border-color: #3730a3; }
+    .panel.dark .sec { background: #172033; border-color: #334155; }
+    .panel.dark.sentence .head { background: color-mix(in srgb, var(--sc, #facc15) 28%, #0f172a); }
+    .panel.dark.sentence .undermenu { background: color-mix(in srgb, var(--sc, #facc15) 16%, #0f172a); border-top-color: color-mix(in srgb, var(--sc, #facc15) 45%, transparent); }
+    .panel.dark .icon:hover { background: #0f172a; }
+    .panel.dark .icon.playing, .panel.dark .rspk.playing { color: #a5b4fc; background: #1e1b4b; }
+    .panel.dark .fa, .panel.dark .rfa, .panel.dark .ex .f, .panel.dark .dfa { color: #a5b4fc; } .panel.dark .detail { background: #0f172a; border-color: #334155; } .panel.dark .den, .panel.dark .dd, .panel.dark .dalts { color: #cbd5e1; } .panel.dark .ex .s { color: #f1f5f9; } .panel.dark .ex { border-top-color: #334155; } .panel.dark .faalts, .panel.dark .enline, .panel.dark .ren, .panel.dark .defs .d { color: #cbd5e1; }
+    .panel.dark .mbean { color: #e2e8f0; background: #0f172a; border-color: #334155; }
+    .panel.dark .mbean:hover { border-color: #818cf8; }
+    .panel.dark .mbean.main { color: #c7d2fe; background: #1e1b4b; border-color: #4338ca; }
+    .panel.dark .mbean.copied { color: #86efac; background: #052e16; border-color: #22c55e; }
+    .panel.dark .enline b { color: #67e8f9; } .panel.dark .row { border-top-color: #334155; } .panel.dark .syn { color: #f1f5f9; }
+    .panel.dark .syn-more { background: #0f172a; border-color: #334155; color: #a5b4fc; }
+    .panel.dark .syn-more:hover { border-color: #818cf8; background: #1e1b4b; }
+    .panel.dark .syns::-webkit-scrollbar-thumb { background: #475569; }
+    .panel.dark .undermenu { background: #0f172a; border-top-color: #334155; color: #94a3b8; }
+    .panel.dark .um-btn { background: #1e293b; border-color: #334155; color: #94a3b8; }
+    .panel.dark .um-btn:hover { border-color: #818cf8; color: #c7d2fe; }
+    .panel.dark .um-btn.on { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+    .panel.dark .um-link { color: #94a3b8; }
+    .panel.dark .um-link:hover { color: #f1f5f9; background: #1e293b; }
+    .panel.dark .sk { background: linear-gradient(90deg, #334155 25%, #475569 37%, #334155 63%); background-size: 400% 100%; }
   `;
 
   function h(tag, cls, text) {
@@ -277,6 +349,7 @@
     style.textContent = CSS;
     panel = h('div', 'panel');
     applyShow();
+    applyCardTheme();
 
     const head = h('div', 'head');
     const bar = h('div', 'wordrow');
@@ -288,29 +361,15 @@
     els.word = h('span', 'word');
     els.phon = h('span', 'phon');
     els.pos = h('div', 'posrow'); // word types (noun, verb, adverb ...) of the looked-up word
-    els.chips = h('span', 'chips');
-    for (const l of ['en', 'de']) {
-      const b = h('button', 'chip', l.toUpperCase());
-      b.dataset.l = l;
-      b.title = 'Treat as ' + (l === 'en' ? 'English' : 'German');
-      b.addEventListener('click', () => lookup(state.text, l));
-      els.chips.append(b);
-    }
     els.spk = h('button', 'icon', '🔊');
-    // the speaker sits right after the title; settings and close stay on the right
+    // the speaker sits right after the title; close stays on the right
     els.spk.title = t('Pronounce (human recording when available)');
-    els.spk.addEventListener('click', () => speak(state.text, state.audio));
-    els.gear = h('button', 'icon', '⚙');
-    els.gear.style.marginLeft = 'auto';
-    els.gear.title = t('Settings');
-    els.gear.addEventListener('click', () => {
-      try { chrome.runtime.sendMessage({ type: 'openOptions' }); } catch {}
-    });
+    els.spk.addEventListener('click', () => speak(state.text, state.audio, els.spk));
     els.x = h('button', 'icon', '✕');
     els.x.addEventListener('click', closePanel);
     els.ld = h('span', 'ld'); // small spinner while the data is loading; fades in and out in 50 ms
     els.ld.setAttribute('aria-hidden', 'true');
-    bar.append(els.word, els.spk, els.phon); // the word, centred on its own line (the EN/DE switch is no longer shown: language is detected)
+    bar.append(els.word, els.spk, els.phon, els.pos); // centred word, speaker, phonetics, and word-type beans in top title bar
 
     els.fa = h('div', 'fa');
     els.faAlts = h('div', 'faalts');
@@ -324,12 +383,30 @@
     els.ants = h('div', 'syns');
     els.ai = h('div', 'ai');
     els.foot = h('div', 'foot');
-    // the name + version sit at the top, right next to the extension icon (hover for the data sources)
+    // sticky undermenu at the bottom of the card: quick FA/EN toggles, Settings, and name + version (hover for data sources)
     let ver = '';
     try { ver = ' v' + chrome.runtime.getManifest().version; } catch {}
     els.brand = h('span', 'brandtxt', 'SyncBrain Words' + ver);
-    // top strip = its own little card: icon, name + version, loading spinner, settings, close
-    head.append(logo, els.brand, els.ld, els.gear, els.x);
+    els.tgFa = h('button', 'um-btn' + (showFa ? ' on' : ''), 'FA');
+    els.tgFa.title = t('Persian meanings');
+    els.tgFa.addEventListener('click', () => {
+      try { chrome.storage.local.set({ showFa: !showFa }); } catch {}
+    });
+    els.tgEn = h('button', 'um-btn' + (showEn ? ' on' : ''), 'EN');
+    els.tgEn.title = t('English meanings');
+    els.tgEn.addEventListener('click', () => {
+      try { chrome.storage.local.set({ showEn: !showEn }); } catch {}
+    });
+    const umSet = h('button', 'um-link', '⚙ ' + t('Settings'));
+    umSet.addEventListener('click', () => {
+      try { chrome.runtime.sendMessage({ type: 'openOptions' }); } catch {}
+    });
+    const undermenu = h('div', 'undermenu');
+    undermenu.append(els.tgFa, els.tgEn, umSet, els.brand);
+    // top strip = its own little card: icon + loading spinner on left, centred word + speaker, close on right
+    const hleft = h('div', 'hside');
+    hleft.append(logo, els.ld);
+    head.append(hleft, bar, els.x);
     // meanings on one line: English on the left, Persian on the right
     const mrow = h('div', 'mrow');
     mrow.append(els.en, els.fa);
@@ -338,7 +415,7 @@
     secSyn.append(els.synh, els.syns);
     const secAnt = h('div', 'sec');
     secAnt.append(els.anth, els.ants);
-    panel.append(head, bar, els.pos, mrow, els.faAlts, els.tr, els.defs, secSyn, secAnt, els.ai, els.foot);
+    panel.append(head, mrow, els.faAlts, els.tr, els.defs, secSyn, secAnt, els.ai, els.foot, undermenu);
     const NS = 'http://www.w3.org/2000/svg';
     els.svg = document.createElementNS(NS, 'svg');
     els.svg.setAttribute('class', 'wire');
@@ -353,7 +430,7 @@
     root.append(style, els.svg, panel);
     document.documentElement.appendChild(host);
     topLayer(host);
-    new ResizeObserver(fit).observe(panel);
+    new ResizeObserver(() => { if (!fitting && Date.now() >= fitAnimUntil) fit(); }).observe(panel);
   }
 
   const GAP = 24;
@@ -457,53 +534,61 @@
   }
 
   let maxT = 0;
+  let fitting = false;
+  let fitAnimUntil = 0;
   function fit() {
-    if (!panel || panel.style.display === 'none') return;
-    computeSel();
-    // measure the natural size, then animate from the size the card has now to the new one
-    const prevH = panel.offsetHeight;
-    const prevW = panel.offsetWidth;
-    const hadSize = panel.dataset.sized === '1';
-    const keepTr = panel.style.transition;
-    panel.style.transition = 'none';
-    panel.style.width = '';
-    panel.style.height = '';
-    panel.style.maxHeight = 'none';
-    const hn = panel.offsetHeight;
-    const w = panel.offsetWidth;
-    // while the next word loads, place the card as if it still had its old size (so the placement and the maximum height do not shrink it)
-    const hEff = hold ? Math.max(hn, hold.h) : hn;
-    const wEff = hold ? Math.max(w, hold.w) : w;
-    const p = computePlacement(state, window.innerWidth, window.innerHeight, hEff, wEff);
-    let th = Math.min(hEff, p.maxH);
-    let tw = p.width;
-    // while the next word is loading the card keeps its size; when the data is in it morphs to the new size
-    if (hold) tw = Math.min(Math.max(tw, hold.w), window.innerWidth - 16);
-    // max-height must not cut a shrinking card short: keep the old height allowed until the animation is over
-    clearTimeout(maxT);
-    if (hadSize && prevH > p.maxH) {
-      panel.style.maxHeight = prevH + 'px';
-      maxT = setTimeout(() => { if (panel) panel.style.maxHeight = p.maxH + 'px'; }, animMs + 40);
-    } else {
-      panel.style.maxHeight = p.maxH + 'px';
+    if (!panel || panel.style.display === 'none' || fitting) return;
+    fitting = true;
+    try {
+      computeSel();
+      // measure the natural size, then animate from the size the card has now to the new one
+      const prevH = panel.offsetHeight;
+      const prevW = panel.offsetWidth;
+      const hadSize = panel.dataset.sized === '1';
+      const keepTr = panel.style.transition;
+      panel.style.transition = 'none';
+      panel.style.width = '';
+      panel.style.height = '';
+      panel.style.maxHeight = 'none';
+      const hn = panel.offsetHeight;
+      const w = panel.offsetWidth;
+      // while the next word loads, place the card as if it still had its old size (so the placement and the maximum height do not shrink it)
+      const hEff = hold ? Math.max(hn, hold.h) : hn;
+      const wEff = hold ? Math.max(w, hold.w) : w;
+      const p = computePlacement(state, window.innerWidth, window.innerHeight, hEff, wEff);
+      let th = Math.min(hEff, p.maxH);
+      let tw = p.width;
+      // while the next word is loading the card keeps its size; when the data is in it morphs to the new size
+      if (hold) tw = Math.min(Math.max(tw, hold.w), window.innerWidth - 16);
+      // max-height must not cut a shrinking card short: keep the old height allowed until the animation is over
+      clearTimeout(maxT);
+      if (hadSize && prevH > p.maxH) {
+        panel.style.maxHeight = prevH + 'px';
+        maxT = setTimeout(() => { if (panel) panel.style.maxHeight = p.maxH + 'px'; }, animMs + 40);
+      } else {
+        panel.style.maxHeight = p.maxH + 'px';
+      }
+      if (hadSize && prevH > 0) {
+        fitAnimUntil = Date.now() + animMs + 40;
+        panel.style.width = prevW + 'px';
+        panel.style.height = prevH + 'px';
+        void panel.offsetHeight; // commit the starting size
+        panel.style.transition = keepTr;
+        panel.style.width = tw + 'px';
+        panel.style.height = th + 'px';
+      } else {
+        panel.style.transition = keepTr;
+        panel.style.width = tw + 'px';
+        panel.style.height = th + 'px';
+      }
+      panel.dataset.sized = '1';
+      panel.style.left = p.left + 'px';
+      panel.style.top = p.top + 'px';
+      drawLink(p.side, p.left, tw, p.top, th);
+      lineAvoid(p.top + th, p.left, p.left + tw, p.top);
+    } finally {
+      fitting = false;
     }
-    if (hadSize && prevH > 0) {
-      panel.style.width = prevW + 'px';
-      panel.style.height = prevH + 'px';
-      void panel.offsetHeight; // commit the starting size
-      panel.style.transition = keepTr;
-      panel.style.width = tw + 'px';
-      panel.style.height = th + 'px';
-    } else {
-      panel.style.transition = keepTr;
-      panel.style.width = tw + 'px';
-      panel.style.height = th + 'px';
-    }
-    panel.dataset.sized = '1';
-    panel.style.left = p.left + 'px';
-    panel.style.top = p.top + 'px';
-    drawLink(p.side, p.left, tw, p.top, th);
-    lineAvoid(p.top + th, p.left, p.left + tw, p.top);
   }
 
   function dropDetails() {
@@ -541,10 +626,12 @@
     clearActive();
   }
 
-  function speak(text, audio) {
+  function speak(text, audio, btn) {
     try {
-      chrome.runtime.sendMessage({ type: 'speak', text: text || state.text, lang: state.resLang || 'en', audio: audio || '' });
-    } catch {}
+      if (btn) btn.classList.add('playing');
+      chrome.runtime.sendMessage({ type: 'speak', text: text || state.text, lang: state.resLang || 'en', audio: audio || '' })
+        .then(() => { if (btn) btn.classList.remove('playing'); }, () => { if (btn) btn.classList.remove('playing'); });
+    } catch { if (btn) btn.classList.remove('playing'); }
   }
 
   function resetPanel(text) {
@@ -557,7 +644,6 @@
     els.fa.className = 'fa sk';
     els.ld.classList.add('on');
     for (const k of ['faAlts', 'en', 'tr', 'defs', 'synh', 'syns', 'anth', 'ants', 'ai', 'foot']) els[k].textContent = '';
-    for (const c of els.chips.children) c.classList.remove('on');
     state.rows = [];
     state.antRows = [];
     state.audio = '';
@@ -567,7 +653,12 @@
   let glideT = 0;
   function lookup(text, lang) {
     const wasOpen = !!panel && panel.style.display === 'block' && !panel.classList.contains('out');
+    if (cardTheme === 'auto' && state.fx && state.fy) {
+      const dk = detectDark(state.fx, state.fy);
+      if (dk !== pageDark) { pageDark = dk; applyPalette(); }
+    }
     ensureUi();
+    applyCardTheme();
     // reopened while fading out: cancel the fade-out
     clearTimeout(outT);
     panel.classList.remove('out');
@@ -627,10 +718,33 @@
     }
   }
 
+  function makeBean(text, main) {
+    const b = h('button', main ? 'mbean main' : 'mbean', text);
+    b.type = 'button';
+    b.title = t('Click to copy');
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      try { navigator.clipboard?.writeText(text); } catch {}
+      b.classList.add('copied');
+      clearTimeout(b._ct);
+      b._ct = setTimeout(() => b.classList.remove('copied'), 900);
+    });
+    return b;
+  }
+
+  function fillMeanings(mainEl, altsEl, m, mainCls, bean) {
+    mainEl.className = mainCls;
+    mainEl.textContent = '';
+    if (bean && m.main) mainEl.append(makeBean(m.main, true));
+    else mainEl.textContent = m.main || '—';
+    altsEl.textContent = '';
+    for (const alt of m.alts || []) {
+      if (alt) altsEl.append(makeBean(alt, false));
+    }
+  }
+
   function fillFa(m) {
-    els.fa.className = 'fa';
-    els.fa.textContent = m.main || '—';
-    els.faAlts.textContent = (m.alts || []).join('، ');
+    fillMeanings(els.fa, els.faAlts, m, 'fa', !panel.classList.contains('sentence'));
   }
 
   // Click on a suggested word: open its info right under it (the main card stays as is).
@@ -652,7 +766,7 @@
     const bar = h('div', 'dbar');
     const sp = h('button', 'rspk', '🔊');
     sp.title = t('Pronounce');
-    sp.addEventListener('click', () => speak(word, r.audio));
+    sp.addEventListener('click', () => speak(word, r.audio, sp));
     const open = h('button', 'link', t('Search as main word ↗'));
     open.addEventListener('click', () => lookup(word, state.resLang));
     bar.append(sp, r.phon, open);
@@ -664,19 +778,19 @@
       r.fa.className = 'dfa';
       r.fa.textContent = '';
       r.en.textContent = t('Extension was updated; refresh the page.');
+      detail._r = null;
       return;
     }
     detailPorts.add(p);
-    p.onMessage.addListener((m) => applyDetail(r, m));
+    p.onMessage.addListener((m) => applyDetail(r, m, p, detail));
     p.postMessage({ text: word, lang: state.resLang, light: true });
   }
 
-  function applyDetail(r, m) {
+  function applyDetail(r, m, p, detail) {
     switch (m.k) {
       case 'head':
-        r.fa.className = 'dfa';
-        r.fa.textContent = m.fa.main || '—';
-        r.alts.textContent = (m.fa.alts || []).join('، ');
+      case 'fa':
+        fillMeanings(r.fa, r.alts, m.fa, 'dfa', true);
         break;
       case 'en':
         r.en.textContent = '';
@@ -696,24 +810,41 @@
         break;
       case 'done':
         r.fa.classList.remove('sk');
+        try { p.disconnect(); } catch {}
+        detailPorts.delete(p);
         break;
       case 'err':
         r.fa.className = 'dfa';
         r.fa.textContent = '';
         r.en.textContent = 'Lookup failed.';
+        if (detail) detail._r = null;
+        try { p.disconnect(); } catch {}
+        detailPorts.delete(p);
         break;
     }
     fit();
   }
 
-  function buildRows(listEl, headEl, labelEn, labelFa, items, store, emptyMsg) {
+  function buildRows(listEl, headEl, labelEn, items, store, emptyMsg) {
     listEl.textContent = '';
+    listEl.scrollTop = 0;
+    listEl.classList.toggle('collapsed', items.length > 3);
     headEl.textContent = '';
     if (!items.length) {
-      listEl.append(h('div', 'muted', emptyMsg));
+      if (emptyMsg) listEl.append(h('div', 'muted', emptyMsg));
       return;
     }
     headEl.append(h('span', null, t(labelEn))); // one language only: the interface language
+    if (items.length > 3) {
+      const btn = h('button', 'syn-more', t('Show all') + ' (' + items.length + ')');
+      btn.type = 'button';
+      btn.addEventListener('click', () => {
+        const collapsed = listEl.classList.toggle('collapsed');
+        btn.textContent = collapsed ? t('Show all') + ' (' + items.length + ')' : t('Show less');
+        fit();
+      });
+      headEl.append(btn);
+    }
     const german = state.resLang === 'de';
     for (const s of items) {
       const item = h('div', 'item');
@@ -728,7 +859,7 @@
       const en = h('div', 'ren' + (!s.def && german ? ' sk' : ''), s.def || (german ? '\u00a0' : ''));
       const sp = h('button', 'rspk', '🔊');
       sp.title = t('Pronounce');
-      sp.addEventListener('click', () => speak(s.word, ''));
+      sp.addEventListener('click', () => speak(s.word, '', sp));
       row.append(sp, syn, fa, en);
       item.append(row, detail);
       listEl.append(item);
@@ -769,10 +900,9 @@
         panel.style.setProperty('--sc', bc);
         els.path.setAttribute('stroke', bc);
         els.dot.setAttribute('fill', bc);
-        // a whole sentence is already on the page (underlined), so the card does not repeat it
-        els.word.textContent = m.phrase ? '' : m.word; // a sentence is already on the page: no title
-        els.word.classList.toggle('long', !m.phrase && m.word.length > 30);
-        for (const c of els.chips.children) c.classList.toggle('on', c.dataset.l === m.lang);
+        // a whole sentence is already on the page (underlined), so the card shows a short label next to the speaker
+        els.word.textContent = m.phrase ? t('Sentence') : m.word;
+        els.word.classList.toggle('long', !!m.phrase || m.word.length > 30);
         fillFa(m.fa);
         els.tr.textContent = '';
         state.trLines = {};
@@ -795,6 +925,9 @@
         els.brand.title =
           t('Sources:') + ' ' +
           (m.phrase ? 'Google Translate' : m.lang === 'de' ? 'OpenThesaurus, German Wiktionary, Google Translate' : 'Datamuse, Free Dictionary API, Google Translate');
+        break;
+      case 'fa':
+        fillFa(m.fa);
         break;
       case 'en': {
         els.en.textContent = '';
@@ -826,10 +959,10 @@
         }
         break;
       case 'syns':
-        buildRows(els.syns, els.synh, 'Synonyms', 'مترادف‌ها', m.items, (state.rows = []), t('No synonyms found.'));
+        buildRows(els.syns, els.synh, 'Synonyms', m.items, (state.rows = []), '');
         break;
       case 'ants':
-        buildRows(els.ants, els.anth, 'Antonyms', 'متضادها', m.items, (state.antRows = []), m.note || t('No antonyms found.'));
+        buildRows(els.ants, els.anth, 'Antonyms', m.items, (state.antRows = []), m.note || '');
         break;
       case 'synfa': fillCol(state.rows, 'fa', m.fa); break;
       case 'synen': fillCol(state.rows, 'en', m.en); break;
@@ -838,7 +971,6 @@
       case 'off':
         state.resLang = m.lang;
         els.word.textContent = m.word;
-        for (const c of els.chips.children) c.classList.toggle('on', c.dataset.l === m.lang);
         els.fa.className = 'fa';
         els.fa.textContent = '';
         els.syns.append(h('div', 'muted', t((m.lang === 'de' ? 'German' : 'English') + ' lookups are turned off in Settings (right-click the icon, then Options).')));
@@ -913,8 +1045,10 @@
         state.auto = false;
         lookup(text, '');
         pinFor(x, y, state.range);
-        lastMove = { x, y };
-        if (!moveTimer) moveTimer = setTimeout(updateHover, 70);
+        if (sentHover && hasHL) {
+          lastMove = { x, y };
+          if (!moveTimer) moveTimer = setTimeout(updateHover, 70);
+        }
       }, 20);
     },
     true
@@ -925,8 +1059,8 @@
     (e) => {
       if (inUi(e)) return;
       if (panel && panel.style.display === 'block') {
-        // a plain left click may land on another word: keep the card, the click handler replaces or closes it
-        if (autoTr && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) return;
+        // a plain left click on another word keeps the card so the click handler replaces it; non-word clicks close immediately
+        if (autoTr && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && wordAt(e.clientX, e.clientY)) return;
         closePanel();
         state.text = '';
       }
@@ -983,6 +1117,7 @@
     rebuildHL();
     paintHL();
     if (hb) { hb.paths.hov.setAttribute('stroke', hlCols.hover); hb.paths.pin.setAttribute('stroke', hlCols.pin); }
+    if (cardTheme === 'auto') applyCardTheme();
   }
   // Is the page dark where the mouse is? Walk up from the element under the mouse to the first visible background.
   function detectDark(x, y) {
@@ -1009,7 +1144,7 @@
   function lineBuild() {
     if (lineHost) { keepAttached(lineHost, document.body); return; }
     lineHost = document.createElement('div');
-    lineHost.style.cssText = 'all:initial;position:fixed;left:0;right:0;bottom:0;z-index:2147483647;pointer-events:none;';
+    lineHost.style.cssText = 'all:initial;position:fixed;left:0;right:0;bottom:0;width:auto;height:auto;z-index:2147483647;pointer-events:none;';
     const r = lineHost.attachShadow({ mode: 'closed' });
     const st = document.createElement('style');
     st.textContent = `:host(.top) .l { margin: 10px auto 0; }
@@ -1027,6 +1162,7 @@
       .fa mark, .en mark { background: var(--c, #facc15); color: #0f172a; border-radius: 4px; padding: 0 3px; font-weight: 700; }
       .spk { position: absolute; top: 4px; right: 6px; pointer-events: auto; cursor: pointer; border: none; background: rgba(255,255,255,.12); color: #fff; font-size: 15px; line-height: 1; padding: 5px 7px; border-radius: 7px; }
       .spk:hover { background: rgba(255,255,255,.28); }
+      .spk.playing { background: rgba(99,102,241,.55); }
       .fa { direction: rtl; text-align: right; font-family: var(--fa-font, Vazirmatn, Tahoma, "Segoe UI", sans-serif); color: var(--fa-color, #ffffff); font-size: var(--fa-size, 16.5px); font-weight: var(--fa-weight, 600); }
       .en { direction: ltr; text-align: left; font-family: var(--en-font, "Segoe UI", Tahoma, system-ui, sans-serif); color: var(--en-color, #7dd3fc); font-size: var(--en-size, 15px); font-weight: var(--en-weight, 500); }
       .fa:empty, .en:empty { display: none; }
@@ -1054,7 +1190,13 @@
         spk.addEventListener('mousedown', (e) => e.preventDefault()); // keep the selection
         spk.addEventListener('click', () => {
           const txt = lineRows.pin && lineRows.pin.text;
-          if (txt) { try { chrome.runtime.sendMessage({ type: 'speak', text: txt, lang: 'auto', audio: '' }); } catch {} }
+          if (txt) {
+            spk.classList.add('playing');
+            try {
+              chrome.runtime.sendMessage({ type: 'speak', text: txt, lang: 'auto', audio: '' })
+                .then(() => spk.classList.remove('playing'), () => spk.classList.remove('playing'));
+            } catch { spk.classList.remove('playing'); }
+          }
         });
         row.append(spk);
         row.classList.add('hasspk');
@@ -1115,6 +1257,11 @@
   const lineCardKey = () => (lineCard ? [lineCard.bottom, lineCard.left, lineCard.right, lineCard.top].map(Math.round).join() : '');
   function lineAvoid(bottom, left, right, top) {
     lineCard = bottom == null ? null : { bottom, left, right, top };
+    if (bottom == null) {
+      clearTimeout(lineAvoidT);
+      lineAvoidT = setTimeout(() => { lineAvoidT = 0; lineAvoidNow(); }, animMs + 20);
+      return;
+    }
     if (lineAvoidT) return;
     lineAvoidKey = lineCardKey();
     lineAvoidTries = 0;
@@ -1537,9 +1684,6 @@
     }
     showHover();
   }
-  function drawPin() {
-    // (the pinned sentence of a selected word has no bracket; nothing to redraw)
-  }
   function pinFor(x, y, range) {
     let s = sentenceAt(x, y);
     if (!s && range) {
@@ -1593,6 +1737,8 @@
   }
 
   const SKIP = 'a[href],input,textarea,select,button,[contenteditable],script,style,noscript,pre,code,svg';
+  let segLang = '';
+  let segInst = null;
 
   function sentenceAt(x, y) {
     const caret = caretAt(x, y);
@@ -1602,9 +1748,15 @@
     if (!parent || parent.closest(SKIP) || (host && host.contains(parent))) return null;
 
     // nearest non-inline ancestor = the "paragraph"
+    const dispCache = new Map();
+    const getDisp = (el) => {
+      let d = dispCache.get(el);
+      if (d === undefined) { d = getComputedStyle(el).display; dispCache.set(el, d); }
+      return d;
+    };
     let block = parent;
     while (block !== document.body && block.parentElement) {
-      const d = getComputedStyle(block).display;
+      const d = getDisp(block);
       if (d !== 'inline' && d !== 'contents') break;
       block = block.parentElement;
     }
@@ -1616,7 +1768,7 @@
     const blockOf = (n) => {
       let e = n.parentElement;
       while (e && e !== block) {
-        const d = getComputedStyle(e).display;
+        const d = getDisp(e);
         if (d !== 'inline' && d !== 'contents' && d !== 'ruby') return e;
         e = e.parentElement;
       }
@@ -1651,7 +1803,8 @@
     let seg;
     try {
       const lang = (document.documentElement.lang || 'en').slice(0, 2);
-      seg = [...new Intl.Segmenter(lang, { granularity: 'sentence' }).segment(useText)];
+      if (!segInst || segLang !== lang) { segLang = lang; segInst = new Intl.Segmenter(lang, { granularity: 'sentence' }); }
+      seg = [...segInst.segment(useText)];
     } catch {
       return null;
     }
@@ -1753,13 +1906,18 @@
   );
   document.addEventListener('mouseleave', clearHover);
   let scrollT = 0;
+  let scrollRaf = 0;
   window.addEventListener('scroll', () => {
     if (hov) clearHover();
-    drawPin();
+    if (!scrollRaf) {
+      scrollRaf = requestAnimationFrame(() => {
+        scrollRaf = 0;
+        if (panel && panel.style.display === 'block') fit();
+      });
+    }
     clearTimeout(scrollT);
     scrollT = setTimeout(updateHover, 120);
   }, true);
-  window.addEventListener('resize', drawPin);
   // (a plain click on a word keeps the sentence highlight; dragging a selection clears it via mousemove)
 
   // Double-click: the whole sentence under the mouse is translated (instead of just the double-clicked word).
@@ -1843,7 +2001,7 @@
         setHL('slb-word', w.range);
         lineWordHover(w.text);
         pinFor(x, y, w.range);
-      }, 280);
+      }, 200);
     },
     true
   );
@@ -1869,11 +2027,9 @@
     true
   );
 
-  const refit = () => {
+  window.addEventListener('resize', () => {
     if (panel && panel.style.display === 'block') fit();
-  };
-  document.addEventListener('scroll', refit, true);
-  window.addEventListener('resize', refit);
+  });
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closePanel();

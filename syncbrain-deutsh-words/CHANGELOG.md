@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.105
+Summary of 1.3.91 - 1.3.105 (made without separate commits): card with a sticky title bar and a sticky bottom bar (FA / EN buttons, Settings, version); meanings are small buttons that copy on click; synonyms and antonyms show 3 rows with "Show all"; card theme setting (system / page / light / dark); more Persian meanings for German words, found through their English meanings; infinitive instead of the command form; identical requests at the same time are sent once; incomplete lookups are not kept in memory; long text is read aloud again (it played nothing in 1.3.90); lighter scrolling.
+
 ## 1.3.90
 Sentence card: with the English translation switched off, the empty English strip (with its background) under the Persian translation is gone. The whole translation block disappears when nothing is left in it; only the English line is hidden, a German line (for English sentences) stays.
 

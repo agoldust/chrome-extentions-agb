@@ -87,6 +87,7 @@ function showColours(s) {
 async function load() {
   const s = await chrome.storage.local.get(null);
   for (const [k, d] of Object.entries(BOOLS)) $(k).checked = s[k] === undefined ? d : !!s[k];
+  $('cardTheme').value = ['system', 'auto', 'light', 'dark'].includes(s.cardTheme) ? s.cardTheme : 'system';
   $('animMode').value = ['fast', 'normal', 'custom'].includes(s.animMode) ? s.animMode : 'normal';
   $('animMs').value = Number.isFinite(Number(s.animMs)) && s.animMs !== undefined ? s.animMs : 250;
   showColours(s);
@@ -98,6 +99,10 @@ async function load() {
   $('curOpVal').textContent = cv + '%';
   syncAnim();
 }
+$('cardTheme').addEventListener('change', async () => {
+  await chrome.storage.local.set({ cardTheme: $('cardTheme').value });
+  say('Saved.');
+});
 $('curOp').addEventListener('input', () => { $('curOpVal').textContent = $('curOp').value + '%'; });
 $('curOp').addEventListener('change', async () => {
   await chrome.storage.local.set({ curOp: Number($('curOp').value) });
@@ -127,6 +132,8 @@ for (const k of Object.keys(BOOLS)) {
     say('Saved.');
   });
 }
+
+try { $('extVer').textContent = 'v' + chrome.runtime.getManifest().version; } catch {}
 
 buildColourUi();
 load();

@@ -87,15 +87,17 @@
         paintSelection();
       }
       if (c.autoTr) autoTr = c.autoTr.newValue !== false;
-      if (c.showFa) {
-        const wasOff = !showFa;
-        showFa = c.showFa.newValue !== false;
+      if (c.showFa || c.showEn) {
+        const turnedOn = [c.showFa, c.showEn].some((x) => x && x.oldValue === false && x.newValue !== false);
+        if (c.showFa) showFa = c.showFa.newValue !== false;
+        if (c.showEn) showEn = c.showEn.newValue !== false;
         applyShow();
-        if (wasOff && showFa && panel && panel.style.display === 'block' && state.resLang === 'de' && !panel.classList.contains('sentence') && state.text) {
-          lookup(state.text, state.lang);
+        if (panel && panel.style.display === 'block') {
+          // the texts of a switched-off language were never downloaded: look the word up again
+          if (turnedOn && state.text && !panel.classList.contains('sentence')) lookup(state.text, state.lang);
+          else fit();
         }
       }
-      if (c.showEn) { showEn = c.showEn.newValue !== false; applyShow(); }
       if (c.cardTheme) {
         cardTheme = ['system', 'auto', 'light', 'dark'].includes(c.cardTheme.newValue) ? c.cardTheme.newValue : 'system';
         applyCardTheme();
@@ -724,10 +726,12 @@
     b.title = t('Click to copy');
     b.addEventListener('click', (e) => {
       e.stopPropagation();
-      try { navigator.clipboard?.writeText(text); } catch {}
-      b.classList.add('copied');
-      clearTimeout(b._ct);
-      b._ct = setTimeout(() => b.classList.remove('copied'), 900);
+      // http:// pages have no clipboard access: no check mark then
+      navigator.clipboard?.writeText(text).then(() => {
+        b.classList.add('copied');
+        clearTimeout(b._ct);
+        b._ct = setTimeout(() => b.classList.remove('copied'), 900);
+      }, () => {});
     });
     return b;
   }
@@ -825,15 +829,12 @@
     fit();
   }
 
-  function buildRows(listEl, headEl, labelEn, items, store, emptyMsg) {
+  function buildRows(listEl, headEl, labelEn, items, store) {
     listEl.textContent = '';
     listEl.scrollTop = 0;
     listEl.classList.toggle('collapsed', items.length > 3);
     headEl.textContent = '';
-    if (!items.length) {
-      if (emptyMsg) listEl.append(h('div', 'muted', emptyMsg));
-      return;
-    }
+    if (!items.length) return;
     headEl.append(h('span', null, t(labelEn))); // one language only: the interface language
     if (items.length > 3) {
       const btn = h('button', 'syn-more', t('Show all') + ' (' + items.length + ')');
@@ -959,10 +960,10 @@
         }
         break;
       case 'syns':
-        buildRows(els.syns, els.synh, 'Synonyms', m.items, (state.rows = []), '');
+        buildRows(els.syns, els.synh, 'Synonyms', m.items, (state.rows = []));
         break;
       case 'ants':
-        buildRows(els.ants, els.anth, 'Antonyms', m.items, (state.antRows = []), m.note || '');
+        buildRows(els.ants, els.anth, 'Antonyms', m.items, (state.antRows = []));
         break;
       case 'synfa': fillCol(state.rows, 'fa', m.fa); break;
       case 'synen': fillCol(state.rows, 'en', m.en); break;

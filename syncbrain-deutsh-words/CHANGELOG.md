@@ -2,6 +2,9 @@
 
 Every change is one git commit; the commit message starts with the version and has a short description.
 
+## 1.3.106
+Review fixes: (1) Persian meanings of German words: only the 4 main English meanings are used and only real infinitives are kept for verbs, so wrong entries such as "for support" or "to the shoulder" are gone. (2) Switching FA or EN on in the open card loads the missing texts, for German and English words. (3) The card takes its new size after switching a language. (4) The copy check mark appears only when the text was really copied. (5) At most 8 alternatives per word. (6) Unused texts removed; first test: node test/meanings.test.js.
+
 ## 1.3.105
 Summary of 1.3.91 - 1.3.105 (made without separate commits): card with a sticky title bar and a sticky bottom bar (FA / EN buttons, Settings, version); meanings are small buttons that copy on click; synonyms and antonyms show 3 rows with "Show all"; card theme setting (system / page / light / dark); more Persian meanings for German words, found through their English meanings; infinitive instead of the command form; identical requests at the same time are sent once; incomplete lookups are not kept in memory; long text is read aloud again (it played nothing in 1.3.90); lighter scrolling.
 

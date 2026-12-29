@@ -153,6 +153,8 @@ async function getJson(url) {
 const gtxUrl = (q, sl, tl) =>
   `https://translate.googleapis.com/translate_a/single?client=gtx&hl=en&sl=${sl}&tl=${tl}&dt=t&dt=bd&dt=at&q=${encodeURIComponent(q)}`;
 
+const MAX_ALTS = 8; // alternatives shown per word
+const MAX_SENSES = 4; // English meanings used to find Persian ones; later ones are rare and often wrong
 const normTr = (s) => String(s || '').replace(/[\u200c\s.,،!?؟]+/g, '').toLowerCase();
 
 function isNearDup(a, b) {
@@ -188,7 +190,7 @@ function mergeAlts(main, baseAlts, extraAlts, checkNear = false) {
   };
   for (const t of baseAlts) add(t, false);
   for (const t of extraAlts) add(t, checkNear);
-  return out;
+  return out.slice(0, MAX_ALTS);
 }
 
 // One text -> main translation, alternatives, POS-tagged dictionary alternatives, detected source language.
@@ -222,29 +224,32 @@ async function gtx(q, sl, tl) {
 // Expand Persian translations for a German word via its English dictionary senses,
 // since Google Translate's direct de->fa dictionary (dt=bd) is sparse for many German words.
 async function expandDeFa(fa, en) {
+  const posAlts = en.posAlts || [];
+  // the main meaning has no word type of its own: take it from the dictionary list
+  const mainPos = (posAlts.find((p) => p.word.toLowerCase() === en.main.toLowerCase()) || posAlts[0])?.pos || '';
   const senses = [];
-  const seenEn = new Set();
-  for (const item of [...(en.posAlts || []), { word: en.main, pos: '' }, ...(en.alts || []).map((w) => ({ word: w, pos: '' }))]) {
-    const w = String(item.word || '').trim();
-    if (!w) continue;
-    const k = w.toLowerCase();
-    if (seenEn.has(k)) continue;
-    seenEn.add(k);
-    const q = item.pos === 'verb' && !/^to\s+/i.test(w) ? 'to ' + w : w;
-    senses.push(q);
-    if (senses.length >= 14) break;
+  for (const { word, pos } of [{ word: en.main, pos: mainPos }, ...posAlts, ...(en.alts || []).map((w) => ({ word: w, pos: '' }))]) {
+    if (!word) continue;
+    const verb = pos === 'verb' || /^to\s/i.test(word);
+    const q = verb && !/^to\s/i.test(word) ? 'to ' + word : word;
+    if (senses.some((x) => x.q.replace(/^to\s+/i, '').toLowerCase() === q.replace(/^to\s+/i, '').toLowerCase())) continue;
+    senses.push({ q, verb });
+    if (senses.length >= MAX_SENSES) break;
   }
   if (!senses.length) return fa.alts || [];
-  const extra = [];
-  try {
-    const batch = await gtxBatch(senses, 'en', 'fa');
-    extra.push(...batch);
-  } catch {}
+  const batch = await gtxBatch(senses.map((x) => x.q), 'en', 'fa');
+  // Google often reads "to carry" as "in order to carry" («برای ...»): for verbs keep only real infinitives (they end in دن / تن).
+  const clean = (w, verb) => {
+    if (!verb) return w;
+    const inf = w.replace(/^برای\s+/, '');
+    return /[دت]ن$/.test(inf) ? inf : '';
+  };
+  const extra = batch.map((w, i) => clean(w, senses[i].verb));
   let merged = mergeAlts(fa.main, fa.alts || [], extra, true);
   if (merged.length < 4 && senses[0]) {
     try {
-      const top = await gtx(senses[0], 'en', 'fa');
-      merged = mergeAlts(fa.main, merged, [top.main, ...(top.alts || [])], true);
+      const top = await gtx(senses[0].q, 'en', 'fa');
+      merged = mergeAlts(fa.main, merged, [clean(top.main, senses[0].verb), ...top.alts], true);
     } catch {}
   }
   return merged;

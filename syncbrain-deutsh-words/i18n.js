@@ -100,8 +100,6 @@
     'Could not get the data. Check your internet connection and try again.': { fa: 'دریافت اطلاعات ممکن نشد. اینترنت را چک کن و دوباره امتحان کن.', de: 'Daten konnten nicht geladen werden. Prüfe die Internetverbindung und versuche es erneut.' },
     'Phrase: translations only (synonyms work for a single word).': { fa: 'عبارت: فقط ترجمه (مترادف‌ها برای یک کلمه کار می‌کنند).', de: 'Wortgruppe: nur Übersetzungen (Synonyme gibt es für einzelne Wörter).' },
     'Only English and German words get synonyms.': { fa: 'فقط برای لغت‌های انگلیسی و آلمانی مترادف نشان داده می‌شود.', de: 'Synonyme gibt es nur für englische und deutsche Wörter.' },
-    'No synonyms found.': { fa: 'مترادفی پیدا نشد.', de: 'Keine Synonyme gefunden.' },
-    'No antonyms found.': { fa: 'متضادی پیدا نشد.', de: 'Keine Antonyme gefunden.' },
     'Synonyms': { fa: 'مترادف‌ها', de: 'Synonyme' },
     'Antonyms': { fa: 'متضادها', de: 'Antonyme' },
     'Show all': { fa: 'نمایش همه', de: 'Alle anzeigen' },
